@@ -585,7 +585,6 @@ struct MobilePromptView: View {
     }
 }
 
-
 private struct PromptGlassSurface<Surface: Shape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -593,17 +592,25 @@ private struct PromptGlassSurface<Surface: Shape>: ViewModifier {
     let shape: Surface
 
     func body(content: Content) -> some View {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *), !reduceTransparency, contrast != .increased {
             content
                 .glassEffect(.regular, in: shape)
                 .environment(\.colorScheme, .dark)
         } else {
-            content
-                .background(Color(red: 0.11, green: 0.11, blue: 0.14), in: shape)
-                .overlay {
-                    shape.stroke(.white.opacity(contrast == .increased ? 0.6 : 0.2), lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
+            opaqueSurface(content)
         }
+        #else
+        opaqueSurface(content)
+        #endif
+    }
+
+    private func opaqueSurface(_ content: Content) -> some View {
+        content
+            .background(Color(red: 0.11, green: 0.11, blue: 0.14), in: shape)
+            .overlay {
+                shape.stroke(.white.opacity(contrast == .increased ? 0.6 : 0.2), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
     }
 }
