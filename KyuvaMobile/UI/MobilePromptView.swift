@@ -15,7 +15,6 @@ struct MobilePromptView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var scrollController: ScrollController
     @StateObject private var speechRecognizer: OnDeviceSpeechRecognizer
@@ -253,40 +252,46 @@ struct MobilePromptView: View {
     }
 
     private var chrome: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(spacing: 8) {
+            promptHeader
+
+            Spacer(minLength: 0)
+
+            playbackDock
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    private var promptHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 Button {
                     dismiss()
                 } label: {
-                    Image(systemName: "xmark")
-                        .frame(width: 44, height: 44)
+                    controlGlyph("xmark")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Close prompt")
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(script.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                    Text(progressLabel)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.7))
+                if dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                } else {
+                    scriptStatus
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                Spacer()
 
                 Button {
                     toggleVoiceFollow()
                 } label: {
-                    Image(
-                        systemName: speechRecognizer.state.isListening
+                    controlGlyph(
+                        speechRecognizer.state.isListening
                             ? "waveform.circle.fill"
                             : "waveform.circle"
                     )
                     .foregroundStyle(speechRecognizer.state.isListening ? promptAccent : .white)
-                    .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
                 .disabled(!runtime.allowsVoiceFollow || speechRecognizer.state == .requestingPermission)
                 .accessibilityLabel(
                     speechRecognizer.state.isListening
@@ -298,96 +303,125 @@ struct MobilePromptView: View {
                 Button {
                     isShowingSettings = true
                 } label: {
-                    Image(systemName: "textformat.size")
-                        .frame(width: 44, height: 44)
+                    controlGlyph("textformat.size")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Prompt settings")
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(chromeMaterial, in: Capsule())
-            .overlay {
-                Capsule()
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
+
+            if dynamicTypeSize.isAccessibilitySize {
+                scriptStatus
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .modifier(PromptGlassSurface(shape: RoundedRectangle(cornerRadius: 22)))
+    }
 
-            Spacer()
+    private var scriptStatus: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(script.name)
+                .font(.headline)
+                .lineLimit(1)
+            Text(progressLabel)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.white.opacity(0.82))
+                .lineLimit(2)
+        }
+    }
 
-            VStack(spacing: 10) {
-                ProgressView(value: scrollController.progress)
-                    .tint(promptAccent)
-                    .accessibilityLabel("Prompt progress")
-                    .accessibilityValue("\(Int(scrollController.progress * 100)) percent")
+    private var playbackDock: some View {
+        VStack(spacing: 6) {
+            ProgressView(value: scrollController.progress)
+                .tint(promptAccent)
+                .accessibilityLabel("Prompt progress")
+                .accessibilityValue("\(Int(scrollController.progress * 100)) percent")
 
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
-                    Button {
-                        resetPromptPosition()
-                    } label: {
-                        Image(systemName: "backward.end.fill")
-                            .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.14), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Start over")
+                    resetButton
+                    Spacer(minLength: 0)
+                    playbackButton
+                    Spacer(minLength: 0)
+                    paceControls
+                }
 
-                    Button {
-                        scrollController.adjustPace(steps: -1)
-                    } label: {
-                        Image(systemName: "minus")
-                            .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.14), in: Circle())
+                VStack(spacing: 2) {
+                    HStack(spacing: 12) {
+                        resetButton
+                        playbackButton
                     }
-                    .buttonStyle(.plain)
-                    .disabled(speechRecognizer.state.isEngaged)
-                    .accessibilityLabel("Slower")
-
-                    Button {
-                        scrollController.togglePause()
-                    } label: {
-                        Image(systemName: scrollController.isPaused ? "play.fill" : "pause.fill")
-                            .font(.title2)
-                            .foregroundStyle(.black)
-                            .frame(width: 64, height: 52)
-                            .background(promptAccent, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(speechRecognizer.state.isEngaged)
-                    .accessibilityLabel(scrollController.isPaused ? "Play" : "Pause")
-
-                    Button {
-                        scrollController.adjustPace(steps: 1)
-                    } label: {
-                        Image(systemName: "plus")
-                            .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.14), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(speechRecognizer.state.isEngaged)
-                    .accessibilityLabel("Faster")
-
-                    Text(scrollController.paceControlLabel)
-                        .font(.callout.monospacedDigit().bold())
-                        .lineLimit(1)
-                        .frame(minWidth: 40)
-                        .layoutPriority(1)
-                        .accessibilityLabel("Current pace")
-                        .accessibilityValue(scrollController.paceControlLabel)
+                    paceControls
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(chromeMaterial, in: RoundedRectangle(cornerRadius: 28))
-            .overlay {
-                RoundedRectangle(cornerRadius: 28)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
-            }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
         }
-        .dynamicTypeSize(.large)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .modifier(PromptGlassSurface(shape: RoundedRectangle(cornerRadius: 22)))
+    }
+
+    private var resetButton: some View {
+        Button {
+            resetPromptPosition()
+        } label: {
+            controlGlyph("backward.end.fill")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Start over")
+    }
+
+    private var playbackButton: some View {
+        Button {
+            scrollController.togglePause()
+        } label: {
+            Image(systemName: scrollController.isPaused ? "play.fill" : "pause.fill")
+                .font(.title3.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(.black)
+                .frame(width: 56, height: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(promptAccent)
+        .disabled(speechRecognizer.state.isEngaged)
+        .accessibilityLabel(scrollController.isPaused ? "Play" : "Pause")
+    }
+
+    private var paceControls: some View {
+        HStack(spacing: 0) {
+            paceButton("minus", label: "Slower", steps: -1)
+
+            Text(scrollController.paceControlLabel)
+                .font(.callout.monospacedDigit().weight(.semibold))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityLabel("Current pace")
+                .accessibilityValue(scrollController.paceControlLabel)
+
+            paceButton("plus", label: "Faster", steps: 1)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func paceButton(_ symbol: String, label: LocalizedStringKey, steps: Double) -> some View {
+        Button {
+            scrollController.adjustPace(steps: steps)
+        } label: {
+            controlGlyph(symbol)
+        }
+        .buttonStyle(.plain)
+        .disabled(speechRecognizer.state.isEngaged)
+        .accessibilityLabel(label)
+    }
+
+    private func controlGlyph(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.body.weight(.semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 
     private var compactStatus: some View {
@@ -395,25 +429,16 @@ struct MobilePromptView: View {
             Spacer()
             Label(compactProgressLabel, systemImage: "clock")
                 .font(.caption.monospacedDigit().weight(.medium))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(chromeMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .stroke(.white.opacity(0.1), lineWidth: 1)
-                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .modifier(PromptGlassSurface(shape: Capsule()))
         }
         .padding(.horizontal, 12)
         .padding(.top, 12)
-        .dynamicTypeSize(.large)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Prompt progress")
         .accessibilityValue(compactProgressLabel)
-    }
-
-    private var chromeMaterial: some ShapeStyle {
-        reduceTransparency ? AnyShapeStyle(Color.black) : AnyShapeStyle(.ultraThinMaterial)
     }
 
     private var compactProgressLabel: String {
@@ -557,5 +582,28 @@ struct MobilePromptView: View {
         guard !runtime.isQA, progressPercent >= 98, !hasRecordedCurrentCompletion else { return }
         hasRecordedCurrentCompletion = true
         ReviewPromptPolicy().recordSuccessfulPrompt()
+    }
+}
+
+
+private struct PromptGlassSurface<Surface: Shape>: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    let shape: Surface
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), !reduceTransparency, contrast != .increased {
+            content
+                .glassEffect(.regular, in: shape)
+                .environment(\.colorScheme, .dark)
+        } else {
+            content
+                .background(Color(red: 0.11, green: 0.11, blue: 0.14), in: shape)
+                .overlay {
+                    shape.stroke(.white.opacity(contrast == .increased ? 0.6 : 0.2), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+        }
     }
 }

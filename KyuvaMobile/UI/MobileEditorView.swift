@@ -73,11 +73,9 @@ struct MobileEditorView: View {
                     }
                 } header: {
                     Text("Stored only on this iPhone")
-                } footer: {
-                    Text("Write here, then open a calm full-screen prompt when you are ready.")
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
             .overlay {
                 if case .failed = scriptManager.saveState {
                     EmptyView()
@@ -224,18 +222,17 @@ private struct MobileScriptRow: View {
                 scriptSummary
             } else {
                 HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "doc.text.fill")
+                    Image(systemName: "doc.text")
                         .font(.title3)
-                        .foregroundStyle(.black)
-                        .frame(width: 42, height: 42)
-                        .background(mobileAccent, in: RoundedRectangle(cornerRadius: 11))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
                         .accessibilityHidden(true)
 
                     scriptSummary
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 
@@ -253,7 +250,7 @@ private struct MobileScriptRow: View {
 
             Text("\(script.wordCount(excludingStageDirections: false)) words")
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -286,17 +283,14 @@ private struct MobileScriptEditorView: View {
                         .padding(.top, 16)
                         .accessibilityLabel("Script title")
 
-                    scriptMetadata(for: scriptManager.scripts[index])
+                    VStack(alignment: .leading, spacing: 6) {
+                        scriptMetadata(for: scriptManager.scripts[index])
+                        MobileSaveStatus()
+                    }
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
-
-                    MobileSaveStatus()
-                        .font(.caption)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 12)
+                    .padding(.vertical, 12)
 
                     Divider()
 
@@ -325,7 +319,10 @@ private struct MobileScriptEditorView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(.regularMaterial)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                    .overlay(alignment: .top) {
+                        Divider().allowsHitTesting(false)
+                    }
                 }
             } else {
                 ContentUnavailableView(
@@ -362,7 +359,7 @@ private struct MobileScriptEditorView: View {
                     }
                     .disabled(scriptManager.scripts.count <= 1)
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                 }
                 .accessibilityLabel("Script actions")
             }
@@ -432,10 +429,10 @@ private struct MobileScriptEditorView: View {
         } label: {
             Label("Prompt", systemImage: "textformat.size")
                 .foregroundStyle(Color(uiColor: .label))
-                .lineLimit(1)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 44)
         }
         .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
         .tint(Color(uiColor: .label))
     }
 
@@ -446,10 +443,10 @@ private struct MobileScriptEditorView: View {
             Label("Present", systemImage: "play.fill")
                 .font(.headline)
                 .foregroundStyle(.black)
-                .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
         .tint(mobileAccent)
         .disabled(isDisabled || scriptManager.loadError != nil)
     }
