@@ -26,7 +26,11 @@
 
 Check the capture preview before a call or recording. Kyuva is a regular Mac window and can appear in a screen share. Share just the presentation window when you need to keep notes out of view.
 
-**In a browser** you can [time a script](https://kikuai.dev/kyuva/rehearse/) without installing the app. The English sample is 43 words, about 22 seconds at 120 words per minute. Also available in [French](https://kikuai.dev/kyuva/rehearse/fr/) and [Spanish](https://kikuai.dev/kyuva/rehearse/es/).
+[Rehearse in your browser](https://kikuai.dev/kyuva/rehearse/) with the 43-word sample. At 120 words per minute it takes about 22 seconds. Put each phrase on its own line to choose when the cue changes. Open **Reading view** and select **Mirror text** if you read through teleprompter glass. Press Esc to return to the script.
+
+Choose a language before pasting your own draft. Changing languages clears the text in this tab.
+
+[Deutsch](https://kikuai.dev/kyuva/rehearse/de/) · [Español](https://kikuai.dev/kyuva/rehearse/es/) · [Français](https://kikuai.dev/kyuva/rehearse/fr/) · [Українська](https://kikuai.dev/kyuva/rehearse/uk/)
 
 ## Release status
 
