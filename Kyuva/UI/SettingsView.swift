@@ -42,12 +42,7 @@ struct SettingsView: View {
     }
 
     private var filteredScripts: [Script] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return scriptManager.scripts }
-        return scriptManager.scripts.filter {
-            $0.name.localizedCaseInsensitiveContains(query) ||
-            $0.content.localizedCaseInsensitiveContains(query)
-        }
+        scriptManager.scripts(matching: searchText)
     }
 
     var body: some View {
@@ -142,7 +137,8 @@ struct SettingsView: View {
                     Image(systemName: "plus")
                 }
                 .buttonStyle(.bordered)
-                .help("New script")
+                .keyboardShortcut("n", modifiers: .command)
+                .help("New script (⌘N)")
                 .accessibilityLabel("New script")
                 .disabled(scriptManager.loadError != nil)
             }
@@ -150,7 +146,13 @@ struct SettingsView: View {
             .padding(.top, 16)
             .padding(.bottom, 10)
 
-            List(selection: $scriptManager.selectedScriptId) {
+            // Filtering can deselect the sidebar row without changing the live prompt.
+            List(selection: Binding<UUID?>(
+                get: { scriptManager.visibleSelection(matching: searchText) },
+                set: { id in
+                    if let id { scriptManager.selectedScriptId = id }
+                }
+            )) {
                 ForEach(filteredScripts) { script in
                     ScriptLibraryRow(script: script)
                         .tag(script.id)
@@ -168,20 +170,22 @@ struct SettingsView: View {
             }
             .listStyle(.sidebar)
             .searchable(text: $searchText, placement: .sidebar, prompt: "Search scripts")
+            .onChange(of: scriptManager.selectedScriptId) { _ in
+                // Reveal a newly created or imported script outside the current search.
+                searchText = scriptManager.searchRevealingSelection(searchText)
+            }
 
-            if filteredScripts.isEmpty {
-                VStack(spacing: 8) {
+            if scriptManager.loadError == nil && !searchText.isEmpty && filteredScripts.isEmpty {
+                VStack(spacing: 10) {
                     Image(systemName: "doc.text.magnifyingglass")
                         .font(.title2)
                         .foregroundStyle(.secondary)
                     Text("No matching scripts")
                         .font(.headline)
-                    Text("Try another search or create a new script.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                    Button("Clear Search") { searchText = "" }
                 }
-                .padding(24)
+                .padding(16)
             }
         }
         .background(Color(nsColor: .controlBackgroundColor))
@@ -271,8 +275,8 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .background(Color(nsColor: .controlBackgroundColor))
             }
+            .background(Color(nsColor: .controlBackgroundColor))
         } else {
             VStack(spacing: 12) {
                 Image(systemName: "doc.text")
@@ -367,12 +371,16 @@ struct SettingsView: View {
                 Text("Rounded").tag(3)
             }
 
-            Picker("Alignment", selection: $textAlignment) {
-                Text("Leading").tag(0)
-                Text("Center").tag(1)
-                Text("Trailing").tag(2)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Alignment")
+                Picker("Alignment", selection: $textAlignment) {
+                    Text("Leading").tag(0)
+                    Text("Center").tag(1)
+                    Text("Trailing").tag(2)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
 
             Picker("Stage directions", selection: $stageDirectionStyle) {
                 Text("Show").tag(0)
@@ -678,7 +686,7 @@ struct SettingsView: View {
             scriptToDelete = nil
             return
         }
-        scriptManager.deleteScripts(at: IndexSet(integer: index))
+        scriptManager.deleteScripts(at: IndexSet(integer: index), matching: searchText)
         scriptToDelete = nil
     }
 

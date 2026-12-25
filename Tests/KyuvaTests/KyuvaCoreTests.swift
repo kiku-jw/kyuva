@@ -250,6 +250,80 @@ final class ScriptManagerPersistenceTests: XCTestCase {
         XCTAssertEqual(reloaded.first?.content, "The final unslept edit")
     }
 
+    func testFilteringAndClearingTheLibraryDoesNotSwitchTheActivePrompt() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manager = ScriptManager(storage: LocalStore(directoryURL: directory))
+        let a = Script(name: "Opening", content: "Keep reading this line.")
+        let b = Script(name: "Workshop", content: "Other text.")
+        manager.scripts = [a, b]
+        manager.selectedScriptId = a.id
+        for query in ["Workshop", "zero matches", ""] {
+            XCTAssertEqual(manager.visibleSelection(matching: query), query.isEmpty ? a.id : nil)
+            XCTAssertEqual(manager.selectedScriptId, a.id)
+            XCTAssertEqual(manager.selectedScript?.content, a.content)
+        }
+        manager.selectedScriptId = try XCTUnwrap(manager.scripts(matching: "Workshop").first?.id)
+        XCTAssertEqual(manager.selectedScriptId, b.id)
+        try manager.flushPendingSave().get()
+    }
+
+    func testFilteredDeletionKeepsVisibleSelectionAndSearchUntilCreationOrImport() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manager = ScriptManager(storage: LocalStore(directoryURL: directory))
+        let a = Script(name: "A", content: "Opening")
+        let b = Script(name: "B", content: "Workshop part one")
+        let c = Script(name: "C", content: "Workshop part two")
+        manager.scripts = [a, b, c]
+        manager.selectedScriptId = a.id
+        let query = "workshop"
+        XCTAssertEqual(manager.scripts(matching: query).map(\.id), [b.id, c.id])
+        XCTAssertNil(manager.visibleSelection(matching: query))
+        XCTAssertEqual(manager.selectedScriptId, a.id)
+        manager.selectedScriptId = b.id
+        XCTAssertEqual(manager.visibleSelection(matching: query), b.id)
+        manager.deleteScripts(at: IndexSet(integer: 1), matching: query)
+        XCTAssertEqual(manager.selectedScriptId, c.id)
+        XCTAssertEqual(manager.searchRevealingSelection(query), query)
+        XCTAssertEqual(manager.scripts(matching: query).map(\.id), [c.id])
+        manager.deleteScripts(at: IndexSet(integer: 1), matching: query)
+        XCTAssertNil(manager.selectedScriptId)
+        XCTAssertEqual(manager.searchRevealingSelection(query), query)
+        XCTAssertNil(manager.visibleSelection(matching: ""))
+        manager.selectedScriptId = a.id
+        manager.createNewScript()
+        XCTAssertEqual(manager.searchRevealingSelection("nonexistent phrase"), "")
+        let imported = manager.importScript(name: "Workshop", content: "Welcome")
+        XCTAssertEqual(manager.selectedScriptId, imported.id)
+        XCTAssertEqual(manager.searchRevealingSelection(query), query)
+        XCTAssertEqual(manager.searchRevealingSelection("Opening"), "")
+        try manager.flushPendingSave().get()
+    }
+
+    func testLibrarySearchFindsTitleAndBodyAndRevealsCreatedAndImportedScriptsWhenCleared() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LocalStore(directoryURL: directory)
+        let manager = ScriptManager(storage: store)
+        let rehearsal = manager.importScript(name: "Launch rehearsal", content: "Welcome to Kyiv")
+        XCTAssertEqual(manager.scripts(matching: " REHEARSAL ").map(\.id), [rehearsal.id])
+        XCTAssertEqual(manager.scripts(matching: "kyiv").map(\.id), [rehearsal.id])
+        XCTAssertTrue(manager.scripts(matching: "missing phrase").isEmpty)
+        manager.createNewScript()
+        let createdID = try XCTUnwrap(manager.selectedScriptId)
+        XCTAssertFalse(manager.scripts(matching: "kyiv").contains { $0.id == createdID })
+        XCTAssertTrue(manager.scripts(matching: "").contains { $0.id == createdID })
+        let imported = manager.importScript(name: "Demo", content: "An opening line")
+        XCTAssertEqual(manager.selectedScriptId, imported.id)
+        XCTAssertTrue(manager.scripts(matching: "  ").contains { $0.id == imported.id })
+        manager.flushPendingSave()
+        XCTAssertEqual(try store.loadScripts().map(\.id), manager.scripts.map(\.id))
+    }
+
     func testImportCreatesSelectsAndPersistsOneScript() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("KyuvaImportTests-\(UUID().uuidString)", isDirectory: true)
@@ -664,15 +738,10 @@ final class ScriptDeliveryScenarioTests: XCTestCase {
 
         try FileManager.default.removeItem(at: backup)
         try FileManager.default.copyItem(at: preservedBackup, to: backup)
-        let saved = expectation(description: "Explicit retry reports durable success")
-        var fulfilled = false
-        let observation = manager.$saveState.sink { state in
-            if state == .saved && !fulfilled { fulfilled = true; saved.fulfill() }
-        }
         manager.retrySave()
         XCTAssertEqual(manager.saveState, .saving)
-        await fulfillment(of: [saved], timeout: 2)
-        withExtendedLifetime(observation) {}
+        try store.waitForPendingWrites().get()
+        await drainMainCallbacks()
         XCTAssertEqual(manager.saveState, .saved)
         let restored = try XCTUnwrap(try LocalStore(directoryURL: directory).loadScripts().first)
         XCTAssertEqual(restored.id, original.id)

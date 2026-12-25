@@ -65,6 +65,24 @@ class ScriptManager: ObservableObject {
         }
     }
     
+    func scripts(matching searchText: String) -> [Script] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return scripts }
+        return scripts.filter {
+            $0.name.localizedCaseInsensitiveContains(query) ||
+            $0.content.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    func visibleSelection(matching searchText: String) -> UUID? {
+        guard let selectedScriptId else { return nil }
+        return scripts(matching: searchText).first { $0.id == selectedScriptId }?.id
+    }
+
+    func searchRevealingSelection(_ searchText: String) -> String {
+        selectedScriptId == nil || visibleSelection(matching: searchText) != nil ? searchText : ""
+    }
+
     // MARK: - CRUD
     
     func createNewScript() {
@@ -77,12 +95,12 @@ class ScriptManager: ObservableObject {
         saveScripts()
     }
     
-    func deleteScripts(at indexSet: IndexSet) {
+    func deleteScripts(at indexSet: IndexSet, matching searchText: String = "") {
         for index in indexSet.sorted(by: >) where scripts.indices.contains(index) {
             scripts.remove(at: index)
         }
         if !scripts.contains(where: { $0.id == selectedScriptId }) {
-            selectedScriptId = scripts.first?.id
+            selectedScriptId = scripts(matching: searchText).first?.id
         }
         saveScripts()
     }
