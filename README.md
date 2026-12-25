@@ -5,32 +5,38 @@
 <h1 align="center">Kyuva</h1>
 
 <p align="center">
-  <strong>Local-first teleprompter for Mac, iPhone, and Apple Watch</strong>
+  <strong>A teleprompter for Mac. Keep your script beside the camera.</strong>
 </p>
 
 <p align="center">
-  <em>Write on your device, present without an account, control the prompt from your wrist</em>
+  <a href="https://apps.apple.com/app/apple-store/id6804827338?pt=129302835&amp;ct=github&amp;mt=8">Get Kyuva for Mac</a> ·
+  <a href="https://kikuai.dev/kyuva/rehearse/">Try a 22-second rehearsal</a> ·
+  <a href="#build-from-source">Build from source</a>
 </p>
 
-## About
+<p align="center">
+  <a href="https://kikuai.dev/apps/kyuva/"><img src="AppStore/Screenshots/Mac/en/02-camera-side-prompt.jpg" width="640" alt="Kyuva highlights the current line and dims a pause cue beneath it."></a>
+</p>
 
-Kyuva is an open-source Apple teleprompter. The Mac app keeps a compact overlay near the camera, the iPhone app provides a full-screen prompting surface, and the dependent Apple Watch app acts as a short-interaction remote.
+## Rehearse a one-minute intro
 
-Website: [kiku-jw.github.io/kyuva-landing](https://kiku-jw.github.io/kyuva-landing/)
+1. Paste your opening lines into Kyuva. Drag the floating window next to your webcam.
+2. Set a target duration of one minute. The scroll speed follows the length of your script.
+3. Put `[pause]` on its own line. Under **Stage directions**, choose **Dim** to keep the cue visible without giving it the same weight as your script.
 
-### Capture visibility
+Check the capture preview before a call or recording. Kyuva is a regular Mac window and can appear in a screen share. Share just the presentation window when you need to keep notes out of view.
 
-The overlay is a normal macOS window and may appear in screen shares or recordings. Verify the preview before presenting, or share a single app window that omits Kyuva. Kyuva does not promise capture exclusion.
+**In a browser** you can [time a script](https://kikuai.dev/kyuva/rehearse/) without installing the app. The English sample is 43 words, about 22 seconds at 120 words per minute. Also available in [French](https://kikuai.dev/kyuva/rehearse/fr/) and [Spanish](https://kikuai.dev/kyuva/rehearse/es/).
 
-## Release Status
+## Release status
 
-Kyuva macOS version `1.0` is [live on the Mac App Store](https://apps.apple.com/ie/app/apple-store/id6804827338?pt=129302835&ct=github&mt=8). Apple storefront lookup verified the free listing in all 27 European Union countries on 28 August 2026. The approved build removes the unfinished Mac remote, both network entitlements, and all Mac local-network metadata. The iPhone and Apple Watch targets are implemented and verified locally; the iPhone app provides local editing/prompting and its paired Watch remote, not an iPhone-to-Mac remote. No mobile App Store availability is claimed yet.
+The [Mac App Store download](https://apps.apple.com/app/apple-store/id6804827338?pt=129302835&ct=github&mt=8) is free on macOS 13 or later. Scripts stay on your Mac. No account or subscription is required. The app has no advertising or analytics.
 
-The live macOS 1.0 release has no purchases, subscriptions, advertising, account, analytics, or required backend.
+The iPhone and Apple Watch targets below are available as source builds. The watch controls the prompt on its paired iPhone. It cannot control the Mac.
 
-The binary attached to the historical `v1.0.0` GitHub release is a development build, not a verified App Store distribution artifact. Build the current source until a signed and verified replacement is published.
+The historical v1.0.0 GitHub attachment is a development build. For a signed Mac download, use the App Store link above.
 
-## Feature Snapshot
+## Features in this repository
 
 - Mac camera-side overlay with adjustable size, appearance, multi-display cycling, and global shortcuts
 - iPhone script editor with local persistence and a distraction-free full-screen prompt
@@ -73,7 +79,7 @@ Requirements:
 - Xcode 26.6+ for all Apple targets, including the shared Liquid Glass icon
 - A compatible Swift 5.9+ toolchain for package tests
 
-Kyuva is under active release hardening. Follow [Issue #2](https://github.com/kiku-jw/kyuva/issues/2) for the macOS, iPhone, and Apple Watch delivery gates.
+[Issue #2](https://github.com/kiku-jw/kyuva/issues/2) documents the original delivery checks for Mac, iPhone and Apple Watch.
 
 ## Privacy
 
