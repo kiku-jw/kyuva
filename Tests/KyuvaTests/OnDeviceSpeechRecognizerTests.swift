@@ -96,15 +96,18 @@ final class OnDeviceSpeechRecognizerTests: XCTestCase {
         let resources = Bundle.main
         #endif
         let languages = resources.localizations
-        XCTAssertTrue(Set(["en", "pt-BR", "ko"]).isSubset(of: languages))
-        XCTAssertFalse(languages.contains("pt"))
+        // SwiftPM versions differ in how they case the region in .lproj names.
+        let tags = languages.map { $0.lowercased() }
+        XCTAssertTrue(Set(["en", "pt-br", "ko"]).isSubset(of: tags))
+        XCTAssertFalse(tags.contains("pt"))
         for (tag, preference, title, control) in [
             ("pt-BR", "pt-BR", "Roteiros", "Apresentar"),
             ("ko", "ko-KR", "원고", "발표 시작")
         ] {
             let preferred = Bundle.preferredLocalizations(from: languages, forPreferences: [preference, "en"])
-            XCTAssertEqual(preferred.first, tag)
-            let path = try XCTUnwrap(resources.path(forResource: tag, ofType: "lproj"))
+            let selected = try XCTUnwrap(preferred.first)
+            XCTAssertEqual(selected.lowercased(), tag.lowercased())
+            let path = try XCTUnwrap(resources.path(forResource: selected, ofType: "lproj"))
             let language = try XCTUnwrap(Bundle(path: path))
             func text(_ key: String) -> String {
                 language.localizedString(forKey: key, value: nil, table: nil)
