@@ -8,11 +8,11 @@ enum ScriptTextImportError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noFile:
-            return "No text file was selected."
+            return kyuvaText("No text file was selected.")
         case .fileTooLarge:
-            return "Choose a text file up to 1 MB."
+            return kyuvaText("Choose a text file up to 1 MB.")
         case .notUTF8:
-            return "Kyuva can import UTF-8 plain-text files only."
+            return kyuvaText("Kyuva can import UTF-8 plain-text files only.")
         }
     }
 }

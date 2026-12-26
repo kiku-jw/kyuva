@@ -11,9 +11,9 @@ enum ScrollPaceMode: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .fixedSpeed: return "Fixed"
-        case .wordsPerMinute: return "WPM"
-        case .targetDuration: return "Duration"
+        case .fixedSpeed: return kyuvaText("Fixed")
+        case .wordsPerMinute: return kyuvaText("WPM")
+        case .targetDuration: return kyuvaText("Duration")
         }
     }
 }
@@ -60,7 +60,7 @@ class ScrollController: ObservableObject {
     private var scrollTimer: Timer?
     private var lastUpdateTime: Date = Date()
     private let userDefaults: UserDefaults
-    private var fixedScrollSpeed: Double = 50
+    private(set) var fixedScrollSpeed: Double = 50
     private var wordCount = 0
     
     init(startTimer: Bool = true, userDefaults: UserDefaults = .standard) {
@@ -183,18 +183,34 @@ class ScrollController: ObservableObject {
 
         switch paceMode {
         case .fixedSpeed:
-            fixedScrollSpeed = Self.clampedSpeed(fixedScrollSpeed + steps * 5)
+            setPaceValue(fixedScrollSpeed + steps * 5, for: .fixedSpeed)
+        case .wordsPerMinute:
+            setPaceValue(wordsPerMinute + steps * 5, for: .wordsPerMinute)
+        case .targetDuration:
+            setPaceValue(targetDurationSeconds - steps * 30, for: .targetDuration)
+        }
+    }
+
+    // Only explicit edits update future prompts. Open prompts keep their own values.
+    func setPaceMode(_ mode: ScrollPaceMode) {
+        guard mode != paceMode else { return }
+        paceMode = mode
+        userDefaults.set(mode.rawValue, forKey: Self.paceModeDefaultsKey)
+        recalculateScrollSpeed()
+    }
+
+    func setPaceValue(_ value: Double, for mode: ScrollPaceMode) {
+        switch mode {
+        case .fixedSpeed:
+            fixedScrollSpeed = Self.clampedSpeed(value)
             userDefaults.set(fixedScrollSpeed, forKey: Self.speedDefaultsKey)
         case .wordsPerMinute:
-            wordsPerMinute = Self.clampedWordsPerMinute(wordsPerMinute + steps * 5)
+            wordsPerMinute = Self.clampedWordsPerMinute(value)
             userDefaults.set(wordsPerMinute, forKey: Self.wordsPerMinuteDefaultsKey)
         case .targetDuration:
-            targetDurationSeconds = Self.clampedTargetDuration(
-                targetDurationSeconds - steps * 30
-            )
+            targetDurationSeconds = Self.clampedTargetDuration(value)
             userDefaults.set(targetDurationSeconds, forKey: Self.targetDurationDefaultsKey)
         }
-
         recalculateScrollSpeed()
     }
 
@@ -309,6 +325,11 @@ class ScrollController: ObservableObject {
         }
     }
     
+    // Keep the compact control value stable in WatchConnectivity messages.
+    var localizedPaceLabel: String {
+        paceMode == .wordsPerMinute ? kyuvaText("%dw", Int(wordsPerMinute)) : paceControlLabel
+    }
+
     /// Current line index based on offset
     var currentLineIndex: Int {
         Int(scrollOffset / lineHeight)

@@ -51,14 +51,14 @@ struct MobileEditorView: View {
                                     image: Image(systemName: "doc.text")
                                 )
                             ) {
-                                Label("Share Text File", systemImage: "square.and.arrow.up")
+                                Label(kyuvaText("Share Text File"), systemImage: "square.and.arrow.up")
                             }
                             .disabled(runtime.isQA)
 
                             Button(role: .destructive) {
                                 scriptToDelete = script.id
                             } label: {
-                                Label("Delete Script", systemImage: "trash")
+                                Label(kyuvaText("Delete Script"), systemImage: "trash")
                             }
                             .disabled(scriptManager.scripts.count <= 1)
                         }
@@ -66,13 +66,13 @@ struct MobileEditorView: View {
                             Button(role: .destructive) {
                                 scriptToDelete = script.id
                             } label: {
-                                Label("Delete", systemImage: "trash")
+                                Label(kyuvaText("Delete"), systemImage: "trash")
                             }
                             .disabled(scriptManager.scripts.count <= 1)
                         }
                     }
                 } header: {
-                    Text("Stored only on this iPhone")
+                    Text(kyuvaText("Stored only on this device"))
                 }
             }
             .listStyle(.plain)
@@ -83,8 +83,8 @@ struct MobileEditorView: View {
                     ContentUnavailableView.search(text: searchText)
                 }
             }
-            .navigationTitle("Scripts")
-            .searchable(text: $searchText, prompt: "Search scripts")
+            .navigationTitle(kyuvaText("Scripts"))
+            .searchable(text: $searchText, prompt: kyuvaText("Search scripts"))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
@@ -92,7 +92,7 @@ struct MobileEditorView: View {
                     } label: {
                         Image(systemName: "square.and.arrow.down")
                     }
-                    .accessibilityLabel("Import text file")
+                    .accessibilityLabel(kyuvaText("Import text file"))
                     .disabled(runtime.isQA || scriptManager.loadError != nil)
 
                     Button {
@@ -100,7 +100,7 @@ struct MobileEditorView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("New script")
+                    .accessibilityLabel(kyuvaText("New script"))
                     .disabled(scriptManager.loadError != nil)
                 }
             }
@@ -125,20 +125,20 @@ struct MobileEditorView: View {
                 importError = error.localizedDescription
             }
         }
-        .alert("Delete this script?", isPresented: deleteConfirmationBinding) {
-            Button("Cancel", role: .cancel) {
+        .alert(kyuvaText("Delete this script?"), isPresented: deleteConfirmationBinding) {
+            Button(kyuvaText("Cancel"), role: .cancel) {
                 scriptToDelete = nil
             }
-            Button("Delete", role: .destructive) {
+            Button(kyuvaText("Delete"), role: .destructive) {
                 deletePendingScript()
             }
         } message: {
-            Text("This cannot be undone.")
+            Text(kyuvaText("This cannot be undone."))
         }
-        .alert("Couldn’t Import Script", isPresented: importErrorBinding) {
-            Button("OK", role: .cancel) { importError = nil }
+        .alert(kyuvaText("Couldn’t Import Script"), isPresented: importErrorBinding) {
+            Button(kyuvaText("OK"), role: .cancel) { importError = nil }
         } message: {
-            Text(importError ?? "Choose a UTF-8 plain-text file up to 1 MB.")
+            Text(importError ?? kyuvaText("Choose a UTF-8 plain-text file up to 1 MB."))
         }
     }
 
@@ -185,20 +185,20 @@ private struct MobileSaveStatus: View {
     var body: some View {
         switch scriptManager.saveState {
         case .pending:
-            Label("Unsaved changes", systemImage: "pencil.circle")
+            Label(kyuvaText("Unsaved changes"), systemImage: "pencil.circle")
         case .saving:
-            Label("Saving…", systemImage: "arrow.triangle.2.circlepath")
+            Label(kyuvaText("Saving…"), systemImage: "arrow.triangle.2.circlepath")
         case .saved:
-            Label("Saved locally", systemImage: "checkmark.circle")
+            Label(kyuvaText("Saved locally"), systemImage: "checkmark.circle")
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
-                Label(scriptManager.loadError == nil ? "Not saved" : "Couldn't open your scripts",
+                Label(scriptManager.loadError == nil ? kyuvaText("Not saved") : kyuvaText("Couldn't open your scripts"),
                       systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
                 Text(message)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(scriptManager.loadError == nil ? "Retry Save" : "Retry Opening") {
+                Button(scriptManager.loadError == nil ? kyuvaText("Retry Save") : kyuvaText("Retry Opening")) {
                     scriptManager.retrySave()
                 }
                 .buttonStyle(.bordered)
@@ -213,7 +213,7 @@ private struct MobileScriptRow: View {
     let script: Script
 
     private var preview: String {
-        script.lines.first ?? "Empty script"
+        script.lines.first ?? kyuvaText("Empty script")
     }
 
     var body: some View {
@@ -248,7 +248,7 @@ private struct MobileScriptRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
 
-            Text("\(script.wordCount(excludingStageDirections: false)) words")
+            Text(kyuvaText("Words: %d", script.wordCount(excludingStageDirections: false)))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
@@ -274,17 +274,17 @@ private struct MobileScriptEditorView: View {
 
     var body: some View {
         Group {
-            if let index = selectedIndex {
+            if let script = currentScript {
                 VStack(alignment: .leading, spacing: 0) {
-                    TextField("Script title", text: nameBinding)
+                    TextField(kyuvaText("Script title"), text: nameBinding)
                         .font(.title2.bold())
                         .textFieldStyle(.plain)
                         .padding(.horizontal, 20)
                         .padding(.top, 16)
-                        .accessibilityLabel("Script title")
+                        .accessibilityLabel(kyuvaText("Script title"))
 
                     VStack(alignment: .leading, spacing: 6) {
-                        scriptMetadata(for: scriptManager.scripts[index])
+                        scriptMetadata(for: script)
                         MobileSaveStatus()
                     }
                     .font(.caption)
@@ -298,25 +298,39 @@ private struct MobileScriptEditorView: View {
                         .font(.body)
                         .lineSpacing(5)
                         .scrollContentBackground(.hidden)
+                        .overlay(alignment: .topLeading) {
+                            if script.content.isEmpty {
+                                Text(kyuvaText("Script text"))
+                                    .font(.body)
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 5)
+                                    .padding(.top, 8)
+                                    .accessibilityHidden(true)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
                         .background(Color(uiColor: .systemBackground))
-                        .accessibilityLabel("Script text")
+                        .accessibilityLabel(kyuvaText("Script text"))
                 }
+                .frame(maxWidth: 840)
+                .frame(maxWidth: .infinity)
                 .safeAreaInset(edge: .bottom) {
-                    Group {
-                        if dynamicTypeSize.isAccessibilitySize {
-                            VStack(spacing: 10) {
-                                promptSettingsButton
-                                presentButton(isDisabled: scriptManager.scripts[index].lines.isEmpty)
-                            }
-                        } else {
+                    ViewThatFits(in: .horizontal) {
+                        if !dynamicTypeSize.isAccessibilitySize {
                             HStack(spacing: 12) {
                                 promptSettingsButton
-                                presentButton(isDisabled: scriptManager.scripts[index].lines.isEmpty)
+                                presentButton(isDisabled: script.lines.isEmpty)
                             }
                         }
+
+                        VStack(spacing: 10) {
+                            promptSettingsButton
+                            presentButton(isDisabled: script.lines.isEmpty)
+                        }
                     }
+                    .frame(maxWidth: 720)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(Color(uiColor: .secondarySystemGroupedBackground))
@@ -326,13 +340,13 @@ private struct MobileScriptEditorView: View {
                 }
             } else {
                 ContentUnavailableView(
-                    "Script Not Found",
+                    kyuvaText("Script Not Found"),
                     systemImage: "doc.text.magnifyingglass",
-                    description: Text("Return to the library and choose another script.")
+                    description: Text(kyuvaText("Return to the library and choose another script."))
                 )
             }
         }
-        .navigationTitle("Edit Script")
+        .navigationTitle(kyuvaText("Edit Script"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -345,7 +359,7 @@ private struct MobileScriptEditorView: View {
                                 image: Image(systemName: "doc.text")
                             )
                         ) {
-                            Label("Share Text File", systemImage: "square.and.arrow.up")
+                            Label(kyuvaText("Share Text File"), systemImage: "square.and.arrow.up")
                         }
                         .disabled(runtime.isQA)
                     }
@@ -355,13 +369,13 @@ private struct MobileScriptEditorView: View {
                     Button(role: .destructive) {
                         isConfirmingDelete = true
                     } label: {
-                        Label("Delete Script", systemImage: "trash")
+                        Label(kyuvaText("Delete Script"), systemImage: "trash")
                     }
                     .disabled(scriptManager.scripts.count <= 1)
                 } label: {
                     Image(systemName: "ellipsis")
                 }
-                .accessibilityLabel("Script actions")
+                .accessibilityLabel(kyuvaText("Script actions"))
             }
         }
         .sheet(isPresented: $isShowingSettings) {
@@ -369,7 +383,8 @@ private struct MobileScriptEditorView: View {
                 MobilePromptSettingsView(runtime: runtime)
             }
             .presentationDetents(
-                dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large]
+                dynamicTypeSize.isAccessibilitySize || UIDevice.current.userInterfaceIdiom == .pad
+                    ? [.large] : [.medium, .large]
             )
         }
         .fullScreenCover(isPresented: $isPresenting) {
@@ -388,13 +403,13 @@ private struct MobileScriptEditorView: View {
                 requestReview()
             }
         }
-        .alert("Delete this script?", isPresented: $isConfirmingDelete) {
-            Button("Cancel", role: .cancel) { }
-            Button("Delete", role: .destructive) {
+        .alert(kyuvaText("Delete this script?"), isPresented: $isConfirmingDelete) {
+            Button(kyuvaText("Cancel"), role: .cancel) { }
+            Button(kyuvaText("Delete"), role: .destructive) {
                 deleteScript()
             }
         } message: {
-            Text("This cannot be undone.")
+            Text(kyuvaText("This cannot be undone."))
         }
     }
 
@@ -407,18 +422,22 @@ private struct MobileScriptEditorView: View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 6) {
                 Label(
-                    "\(script.wordCount(excludingStageDirections: false)) words",
+                    kyuvaText("Words: %d", script.wordCount(excludingStageDirections: false)),
                     systemImage: "text.word.spacing"
                 )
-                Label(estimatedDuration(for: script), systemImage: "clock")
+                if !script.lines.isEmpty {
+                    Label(estimatedDuration(for: script), systemImage: "clock")
+                }
             }
         } else {
             HStack(spacing: 12) {
                 Label(
-                    "\(script.wordCount(excludingStageDirections: false)) words",
+                    kyuvaText("Words: %d", script.wordCount(excludingStageDirections: false)),
                     systemImage: "text.word.spacing"
                 )
-                Label(estimatedDuration(for: script), systemImage: "clock")
+                if !script.lines.isEmpty {
+                    Label(estimatedDuration(for: script), systemImage: "clock")
+                }
             }
         }
     }
@@ -427,7 +446,7 @@ private struct MobileScriptEditorView: View {
         Button {
             isShowingSettings = true
         } label: {
-            Label("Prompt", systemImage: "textformat.size")
+            Label(kyuvaText("Prompt"), systemImage: "textformat.size")
                 .foregroundStyle(Color(uiColor: .label))
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 44)
         }
@@ -440,7 +459,7 @@ private struct MobileScriptEditorView: View {
         Button {
             presentScript()
         } label: {
-            Label("Present", systemImage: "play.fill")
+            Label(kyuvaText("Present"), systemImage: "play.fill")
                 .font(.headline)
                 .foregroundStyle(.black)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -468,8 +487,8 @@ private struct MobileScriptEditorView: View {
     private func estimatedDuration(for script: Script) -> String {
         let seconds = max(1, Int((Double(script.wordCount(excludingStageDirections: true)) / 150 * 60).rounded()))
         return seconds >= 60
-            ? "About \(seconds / 60):\(String(format: "%02d", seconds % 60))"
-            : "About \(seconds)s"
+            ? kyuvaText("About %@", String(format: "%d:%02d", seconds / 60, seconds % 60))
+            : kyuvaText("About %d s", seconds)
     }
 
     private func presentScript() {

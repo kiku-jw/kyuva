@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Kyuva",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v13)
     ],

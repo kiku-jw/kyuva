@@ -4,7 +4,7 @@ import WatchConnectivity
 
 final class WatchSessionController: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var isReachable = false
-    @Published private(set) var statusText = "Connecting…"
+    @Published private(set) var statusText = kyuvaText("Connecting…")
     @Published private(set) var snapshot = PlaybackSnapshot(
         isPromptActive: false,
         isPaused: true,
@@ -16,7 +16,7 @@ final class WatchSessionController: NSObject, ObservableObject, WCSessionDelegat
     override init() {
         super.init()
         guard WCSession.isSupported() else {
-            statusText = "Watch Connectivity unavailable"
+            statusText = kyuvaText("Watch Connectivity unavailable")
             return
         }
 
@@ -28,30 +28,30 @@ final class WatchSessionController: NSObject, ObservableObject, WCSessionDelegat
     func send(_ command: RemoteCommand) {
         let session = WCSession.default
         guard session.isReachable else {
-            statusText = "Open Kyuva on iPhone"
+            statusText = kyuvaText("Open Kyuva on iPhone")
             isReachable = false
             return
         }
 
-        statusText = "Sending…"
+        statusText = kyuvaText("Sending…")
         session.sendMessage(
             command.message,
             replyHandler: { [weak self] message in
                 guard let snapshot = PlaybackSnapshot(message: message) else {
                     DispatchQueue.main.async {
-                        self?.statusText = "Invalid response"
+                        self?.statusText = kyuvaText("Invalid response")
                     }
                     return
                 }
                 DispatchQueue.main.async {
                     self?.snapshot = snapshot
-                    self?.statusText = snapshot.isPromptActive ? "Connected" : "Open the prompt on iPhone"
+                    self?.statusText = snapshot.isPromptActive ? kyuvaText("Connected") : kyuvaText("Open the prompt on iPhone")
                 }
             },
             errorHandler: { [weak self] _ in
                 DispatchQueue.main.async {
                     self?.isReachable = false
-                    self?.statusText = "iPhone not reachable"
+                    self?.statusText = kyuvaText("iPhone not reachable")
                 }
             }
         )
@@ -66,13 +66,13 @@ final class WatchSessionController: NSObject, ObservableObject, WCSessionDelegat
             guard let self else { return }
             self.isReachable = error == nil && session.isReachable
             if error != nil {
-                self.statusText = "iPhone not reachable"
+                self.statusText = kyuvaText("iPhone not reachable")
                 return
             }
             if let contextSnapshot = PlaybackSnapshot(message: session.receivedApplicationContext) {
                 self.snapshot = contextSnapshot
             }
-            self.statusText = self.snapshot.isPromptActive ? "Connected" : "Open the prompt on iPhone"
+            self.statusText = self.snapshot.isPromptActive ? kyuvaText("Connected") : kyuvaText("Open the prompt on iPhone")
             if self.isReachable {
                 self.send(.requestSnapshot)
             }
@@ -86,7 +86,7 @@ final class WatchSessionController: NSObject, ObservableObject, WCSessionDelegat
             if session.isReachable {
                 self.send(.requestSnapshot)
             } else {
-                self.statusText = "Open Kyuva on iPhone"
+                self.statusText = kyuvaText("Open Kyuva on iPhone")
             }
         }
     }
@@ -95,7 +95,7 @@ final class WatchSessionController: NSObject, ObservableObject, WCSessionDelegat
         guard let snapshot = PlaybackSnapshot(message: applicationContext) else { return }
         DispatchQueue.main.async { [weak self] in
             self?.snapshot = snapshot
-            self?.statusText = snapshot.isPromptActive ? "Connected" : "Open the prompt on iPhone"
+            self?.statusText = snapshot.isPromptActive ? kyuvaText("Connected") : kyuvaText("Open the prompt on iPhone")
         }
     }
 }

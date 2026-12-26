@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuva는 음성 따라가기 기능으로 말하는 위치에 맞춰 원고를 넘길 때만 마이크를 사용합니다.";
+"NSSpeechRecognitionUsageDescription" = "Kyuva는 음성 따라가기에 Apple의 기기 내 음성 인식을 사용합니다. Kyuva는 오디오를 저장하지 않습니다.";

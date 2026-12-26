@@ -27,6 +27,45 @@ enum OnDeviceSpeechState: Equatable {
     }
 }
 
+#if os(iOS) || SWIFT_PACKAGE
+/// The microphone is process-wide. Reserve it before asking for permission,
+/// then release only an activation that actually succeeded for that owner.
+@MainActor
+final class VoiceInputOwner: ObservableObject {
+    static let shared = VoiceInputOwner()
+
+    @Published private(set) var owner: UUID? = nil
+    private var deactivate: (() -> Void)?
+
+    func isAvailable(to id: UUID) -> Bool {
+        owner == nil || owner == id
+    }
+
+    func reserve(_ id: UUID) -> Bool {
+        guard isAvailable(to: id) else { return false }
+        owner = id
+        return true
+    }
+
+    func activate(_ id: UUID, start: () throws -> Void, stop: @escaping () -> Void) throws -> Bool {
+        guard owner == id else { return false }
+        // A final speech result can restart the engine within the same session.
+        if deactivate == nil {
+            try start()
+            deactivate = stop
+        }
+        return true
+    }
+
+    func release(_ id: UUID) {
+        guard owner == id else { return }
+        deactivate?()
+        deactivate = nil
+        owner = nil
+    }
+}
+#endif
+
 /// Streams partial transcripts from Apple's local speech recognizer.
 ///
 /// `requiresOnDeviceRecognition` is always enabled. If Apple does not provide
@@ -34,7 +73,16 @@ enum OnDeviceSpeechState: Equatable {
 /// state instead of falling back to network recognition.
 @MainActor
 final class OnDeviceSpeechRecognizer: ObservableObject {
-    @Published private(set) var state: OnDeviceSpeechState = .idle
+    #if os(iOS)
+    let inputID = UUID()
+    #endif
+    @Published private(set) var state: OnDeviceSpeechState = .idle {
+        didSet {
+            #if os(iOS)
+            if !state.isEngaged { VoiceInputOwner.shared.release(inputID) }
+            #endif
+        }
+    }
     @Published private(set) var latestTranscript = ""
 
     private let isEnabled: Bool
@@ -61,21 +109,32 @@ final class OnDeviceSpeechRecognizer: ObservableObject {
         }
         #if os(iOS)
         if isEnabled {
-            try? AVAudioSession.sharedInstance().setActive(
-                false, options: .notifyOthersOnDeactivation
-            )
+            let id = inputID
+            Task { @MainActor in VoiceInputOwner.shared.release(id) }
         }
         #endif
     }
 
     func start(scriptText: String) async {
         guard isEnabled else { return }
+        #if os(iOS)
+        guard !Task.isCancelled, VoiceInputOwner.shared.isAvailable(to: inputID) else { return }
+        #endif
         stop()
+        #if os(iOS)
+        guard VoiceInputOwner.shared.reserve(inputID) else { return }
+        #endif
         state = .requestingPermission
         let startGeneration = generation
 
         let hasPermission = await requestPermissions(generation: startGeneration)
         guard generation == startGeneration else { return }
+        #if os(iOS)
+        guard !Task.isCancelled, VoiceInputOwner.shared.owner == inputID else {
+            stop()
+            return
+        }
+        #endif
         guard hasPermission else {
             state = .permissionDenied
             return
@@ -174,9 +233,18 @@ final class OnDeviceSpeechRecognizer: ObservableObject {
 
         do {
             #if os(iOS)
-            let audioSession = AVAudioSession.sharedInstance()
-            try audioSession.setCategory(.record, mode: .measurement, options: [.duckOthers])
-            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+            guard try VoiceInputOwner.shared.activate(inputID, start: {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+                try session.setActive(true)
+            }, stop: {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }) else {
+                shouldListen = false
+                stopRecognitionSession()
+                state = .failed
+                return
+            }
             #endif
 
             let inputNode = audioEngine.inputNode
@@ -242,6 +310,9 @@ final class OnDeviceSpeechRecognizer: ObservableObject {
 
     private func stopRecognitionSession() {
         guard isEnabled, let audioEngine else { return }
+        #if os(iOS)
+        guard recognitionRequest != nil || hasInstalledInputTap || audioEngine.isRunning else { return }
+        #endif
         recognitionRequest?.endAudio()
         recognitionTask?.cancel()
         recognitionRequest = nil
@@ -255,14 +326,6 @@ final class OnDeviceSpeechRecognizer: ObservableObject {
             audioEngine.stop()
         }
         audioEngine.reset()
-
-        #if os(iOS)
-        if isEnabled {
-            try? AVAudioSession.sharedInstance().setActive(
-                false, options: .notifyOthersOnDeactivation
-            )
-        }
-        #endif
     }
 
     private func requestPermissions(generation expectedGeneration: Int) async -> Bool {
@@ -272,6 +335,9 @@ final class OnDeviceSpeechRecognizer: ObservableObject {
             }
         }
         guard generation == expectedGeneration else { return false }
+        #if os(iOS)
+        guard !Task.isCancelled else { return false }
+        #endif
         guard speechAuthorized else { return false }
 
         return await withCheckedContinuation { continuation in

@@ -198,6 +198,34 @@ final class LocalStoreTests: XCTestCase {
 }
 
 final class ScriptManagerPersistenceTests: XCTestCase {
+    func testWelcomeIsSeparateFromNewDraftsAndDoesNotReturnOnReopen() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KyuvaNewDraft-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manager = ScriptManager(storage: LocalStore(directoryURL: directory))
+        let welcome = try XCTUnwrap(manager.selectedScript)
+        XCTAssertEqual(manager.scripts.count, 1)
+        XCTAssertEqual(welcome.name, kyuvaText("Welcome to Kyuva"))
+        XCTAssertFalse(welcome.content.isEmpty)
+
+        manager.createNewScript()
+        let first = try XCTUnwrap(manager.selectedScript)
+        XCTAssertTrue(first.content.isEmpty)
+        XCTAssertTrue(first.lines.isEmpty)
+        let body = "Una luz en la plaza.\nLa ciudad se despierta."
+        manager.updateScriptContent(first.id, content: body)
+        manager.createNewScript()
+        let second = try XCTUnwrap(manager.selectedScript)
+        XCTAssertNotEqual(second.id, first.id)
+        XCTAssertTrue(second.lines.isEmpty)
+        try manager.flushPendingSave().get()
+
+        let reopened = ScriptManager(storage: LocalStore(directoryURL: directory))
+        XCTAssertEqual(reopened.scripts.map(\.id), [welcome.id, first.id, second.id])
+        XCTAssertEqual(reopened.scripts.map(\.content), [welcome.content, body, ""])
+    }
+
     func testCreateAndDeleteKeepAValidSelectionAndPersist() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("KyuvaCRUDTests-\(UUID().uuidString)", isDirectory: true)

@@ -59,9 +59,8 @@ class ScriptManager: ObservableObject {
             selectedScriptId = first.id
         }
         
-        // Create default script if none exist
         if scripts.isEmpty {
-            createNewScript()
+            createWelcomeScript()
         }
     }
     
@@ -86,13 +85,11 @@ class ScriptManager: ObservableObject {
     // MARK: - CRUD
     
     func createNewScript() {
-        let script = Script(
-            name: "New Script",
-            content: defaultScriptContent
-        )
-        scripts.append(script)
-        selectedScriptId = script.id
-        saveScripts()
+        importScript(name: kyuvaText("New Script"), content: "")
+    }
+
+    private func createWelcomeScript() {
+        importScript(name: kyuvaText("Welcome to Kyuva"), content: defaultScriptContent)
     }
     
     func deleteScripts(at indexSet: IndexSet, matching searchText: String = "") {
@@ -203,7 +200,7 @@ class ScriptManager: ObservableObject {
                 scripts = loaded
                 selectedScriptId = scripts.first?.id
                 saveState = .saved
-                if scripts.isEmpty { createNewScript() }
+                if scripts.isEmpty { createWelcomeScript() }
             } else {
                 let draftIDs = Set(drafts.map(\.id))
                 scripts = loaded.filter { !draftIDs.contains($0.id) } + drafts
@@ -225,7 +222,7 @@ class ScriptManager: ObservableObject {
     func importScript(name: String, content: String) -> Script {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let script = Script(
-            name: trimmedName.isEmpty ? "Imported Script" : trimmedName,
+            name: trimmedName.isEmpty ? kyuvaText("Imported Script") : trimmedName,
             content: content
         )
         scripts.append(script)
@@ -283,7 +280,7 @@ class ScriptManager: ObservableObject {
     }
 
     private func recordOpeningFailure(_ error: Error) {
-        let message = "Couldn't open your scripts. Check folder access and try again. " + error.localizedDescription
+        let message = kyuvaText("Couldn't open your scripts. Check folder access and try again.") + " " + error.localizedDescription
         loadError = message
         saveState = .failed(message)
     }
@@ -316,41 +313,9 @@ class ScriptManager: ObservableObject {
     
     private var defaultScriptContent: String {
 #if os(iOS)
-        """
-        Welcome to Kyuva 👋
-
-        Paste or write your script here,
-        then tap Present to start prompting.
-
-        • Tap the prompt to pause or resume
-        • Use the large controls to change pace
-        • Turn the phone sideways for a wider reading line
-
-        Keep phrases short.
-        One thought per line reads best.
-
-        Your script stays on this iPhone.
-        """
+        kyuvaText("mobile.sample")
 #else
-        """
-        Welcome to Kyuva 👋
-        
-        This text sits right next to your camera,
-        so you can read notes while keeping natural eye contact.
-        
-        • Hover over the overlay to pause
-        • Use Control + Option + ← / → to adjust speed
-        • Press Control + Option + Space to pause/resume
-        
-        Replace this with your script, meeting notes,
-        or bullet points.
-        
-        Quick tip: Keep phrases short.
-        One thought per line reads best.
-        
-        You're ready to sound confident
-        and look like you're not reading. ✨
-        """
+        kyuvaText("mac.sample")
 #endif
     }
 }

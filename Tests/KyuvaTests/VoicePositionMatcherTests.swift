@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import Kyuva
 
@@ -133,5 +134,57 @@ final class VoicePositionMatcherTests: XCTestCase {
 
         XCTAssertEqual(match.tokenIndex, 0)
         XCTAssertEqual(match.progress, 1, accuracy: 0.0001)
+    }
+
+    func testJapanesePacingAndPartialTranscriptsUseTheSameWords() throws {
+        let script = Script(name: "収録", content: "今日はいい天気です。\n\n明日は海へ行きます。")
+        let opening = script.tokens.filter { $0.lineIndex == 0 }
+        XCTAssertGreaterThan(opening.count, 1)
+        XCTAssertGreaterThan(script.tokens.count, opening.count + 1)
+        XCTAssertEqual(script.wordCount(excludingStageDirections: false), script.tokens.count)
+        XCTAssertEqual(script.tokens.map(\.word).joined(), "今日はいい天気です明日は海へ行きます")
+
+        var matcher = VoicePositionMatcher(tokens: script.tokens)
+        let first = try XCTUnwrap(matcher.consume("今日はいい天気です"))
+        XCTAssertEqual(first.tokenIndex, opening.count - 1)
+        XCTAssertEqual(first.lineIndex, 0)
+        XCTAssertNil(matcher.consume("今日はいい天気です。"))
+        let last = try XCTUnwrap(matcher.consume("今日はいい天気です。明日は海へ行きます"))
+        XCTAssertEqual(last.lineIndex, 1)
+        XCTAssertEqual(last.tokenIndex, script.tokens.count - 1)
+        XCTAssertEqual(last.progress, 1, accuracy: 0.0001)
+    }
+
+    func testJapaneseReadingCountExcludesDirectionsAndRebuildsAfterDecoding() throws {
+        let text = "[少し間を置く]\nカメラを見て話しましょう。\n(深呼吸する)"
+        let original = Script(name: "台本", content: text)
+        let spoken = original.tokens.filter { $0.lineIndex == 1 }
+        XCTAssertGreaterThan(spoken.count, 1)
+        XCTAssertEqual(original.wordCount(excludingStageDirections: true), spoken.count)
+        XCTAssertEqual(original.wordCount(excludingStageDirections: false), original.tokens.count)
+
+        let encoded = try JSONEncoder().encode(original)
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        XCTAssertEqual(Set(fields.keys), ["id", "name", "content", "createdAt", "updatedAt"])
+        var loaded = try JSONDecoder().decode(Script.self, from: encoded)
+        loaded.reindex()
+        XCTAssertEqual(loaded.content, text)
+        XCTAssertEqual(loaded.id, original.id)
+        XCTAssertEqual(loaded.tokens.map(\.word), original.tokens.map(\.word))
+        XCTAssertEqual(loaded.wordCount(excludingStageDirections: true), spoken.count)
+
+        loaded.content = "One short line."
+        loaded.reindex()
+        XCTAssertEqual(loaded.wordCount(excludingStageDirections: false), 3)
+    }
+
+    func testSpaceDelimitedLanguagesRetainTimingAndExistingPunctuationRules() throws {
+        let script = Script(name: "Mixed", content: "It's camera-side.\nПривіт, світе!\nL’été à Málaga.\nПривет, мир!")
+        XCTAssertEqual(script.wordCount(excludingStageDirections: true), 9)
+        XCTAssertEqual(script.tokens.map(\.word), [
+            "it", "s", "camera", "side", "привіт", "світе", "l", "été", "à", "málaga", "привет", "мир"
+        ])
+        var matcher = VoicePositionMatcher(tokens: script.tokens)
+        XCTAssertEqual(try XCTUnwrap(matcher.consume("ПРИВЕТ, МИР!")).lineIndex, 3)
     }
 }

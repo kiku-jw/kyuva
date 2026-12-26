@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuva uses the microphone only while Voice Follow keeps the prompt aligned with your speech.";
+"NSSpeechRecognitionUsageDescription" = "Kyuva uses Apple's on-device speech recognition for Voice Follow. Kyuva does not store your audio.";

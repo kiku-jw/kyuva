@@ -89,20 +89,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Open Kyuva", action: #selector(openSettings), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: kyuvaText("Open Kyuva"), action: #selector(openSettings), keyEquivalent: ""))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Show Prompt", action: #selector(showOverlay), keyEquivalent: "t"))
-        menu.addItem(NSMenuItem(title: "Hide Prompt", action: #selector(hideOverlay), keyEquivalent: "h"))
+        menu.addItem(NSMenuItem(title: kyuvaText("Show Prompt"), action: #selector(showOverlay), keyEquivalent: "t"))
+        menu.addItem(NSMenuItem(title: kyuvaText("Hide Prompt"), action: #selector(hideOverlay), keyEquivalent: "h"))
         let nextDisplayItem = NSMenuItem(
-            title: "Move to Next Display",
+            title: kyuvaText("Move to Next Display"),
             action: #selector(moveOverlayToNextDisplay),
             keyEquivalent: ""
         )
         menu.addItem(nextDisplayItem)
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Welcome Guide…", action: #selector(showOnboardingManual), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: kyuvaText("Welcome Guide…"), action: #selector(showOnboardingManual), keyEquivalent: ""))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit Kyuva", action: #selector(quitApp), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: kyuvaText("Quit Kyuva"), action: #selector(quitApp), keyEquivalent: "q"))
         
         statusItem?.menu = menu
     }
@@ -138,7 +138,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             defer: false
         )
         onboardingWindow?.isReleasedWhenClosed = false
-        onboardingWindow?.title = "Welcome to Kyuva"
+        onboardingWindow?.title = kyuvaText("Welcome to Kyuva")
         onboardingWindow?.contentView = NSHostingView(rootView: onboardingView)
         onboardingWindow?.delegate = self
         onboardingWindow?.center()
@@ -205,10 +205,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .failure:
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Your latest changes aren't saved."
-            alert.informativeText = "Keep Kyuva open to retry saving or export your script. Quitting without saving discards your unsaved changes."
-            alert.addButton(withTitle: "Keep Editing")
-            let quitButton = alert.addButton(withTitle: "Quit Without Saving")
+            alert.messageText = kyuvaText("Your latest changes aren't saved.")
+            alert.informativeText = kyuvaText("Keep Kyuva open to retry saving or export your script. Quitting without saving discards your unsaved changes.")
+            alert.addButton(withTitle: kyuvaText("Keep Editing"))
+            let quitButton = alert.addButton(withTitle: kyuvaText("Quit Without Saving"))
             quitButton.hasDestructiveAction = true
             return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
         }

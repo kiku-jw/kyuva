@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuvaは音声追従で話している箇所に合わせて原稿を進めるときだけ、マイクを使用します。";
+"NSSpeechRecognitionUsageDescription" = "音声追従にはAppleのデバイス上の音声認識を使います。Kyuvaは音声を保存しません。";

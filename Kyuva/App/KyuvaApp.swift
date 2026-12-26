@@ -14,24 +14,24 @@ struct KyuvaApp: App {
         }
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button("Open Kyuva…") {
+                Button(kyuvaText("Open Kyuva…")) {
                     NotificationCenter.default.post(name: .showSettings, object: nil)
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
 
-            CommandMenu("Teleprompter") {
-                Button("Open Prompt") {
+            CommandMenu(kyuvaText("Teleprompter")) {
+                Button(kyuvaText("Open Prompt")) {
                     NotificationCenter.default.post(name: .showOverlay, object: nil)
                 }
 
                 Divider()
 
-                Button("Toggle Voice Follow") {
+                Button(kyuvaText("Toggle Voice Follow")) {
                     NotificationCenter.default.post(name: .toggleVoiceFollow, object: nil)
                 }
 
-                Button("Move to Next Display") {
+                Button(kyuvaText("Move to Next Display")) {
                     appDelegate.moveOverlayToNextDisplay()
                 }
             }

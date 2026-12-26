@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuva solo usa el micrófono cuando el seguimiento de voz sincroniza el texto con tu lectura.";
+"NSSpeechRecognitionUsageDescription" = "Kyuva usa el reconocimiento de voz de Apple en el dispositivo para seguir tu lectura. Kyuva no almacena el audio.";

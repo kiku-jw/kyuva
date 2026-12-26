@@ -124,9 +124,11 @@ fresh ID. Release ignores the selector and contains no mobile QA runtime branch.
 The UUID maps to `com.kikuai.kyuva.mobile.qa.<lowercaseUUID>` preferences and
 `Application Support/KyuvaMobileQA/<lowercaseUUID>/scripts` inside the current
 app's storage. Reuse that ID only for the same generated fixture and sequential
-restart checks. QA getters read only their own persistent domain. Storage rejects
-symlinked/non-directory components and primary/backup leaves that are not regular
-single-link files. Access is revalidated before reads and queued writes. Missing
+restart checks. QA getters read only their own persistent domain. Validation
+starts at the system-provided data container. A device may use a system link
+such as `/var` above that container. Inside it, each directory component must
+be a directory and each primary or backup file must be a single-link regular
+file. Validation rejects symlinks before reads and queued writes. Missing
 or unsafe QA storage never becomes permission to open a normal library.
 
 The actual runtime exposes `scriptManager`, `userDefaults`,

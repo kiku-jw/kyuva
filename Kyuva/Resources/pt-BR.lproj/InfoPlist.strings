@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "O Kyuva só usa o microfone enquanto a rolagem por voz ajusta o texto ao que você diz.";
+"NSSpeechRecognitionUsageDescription" = "A rolagem por voz usa o reconhecimento de fala da Apple neste dispositivo. O Kyuva não armazena seu áudio.";

@@ -35,7 +35,8 @@ class LocalStore {
 #if DEBUG && os(macOS)
         _ = try! QAAutomationConfiguration.current()
 #endif
-        self.saveQueue = saveQueue ?? DispatchQueue(label: "com.kyuva.storage", qos: .background)
+        // The editor waits for confirmation before presenting the script or closing.
+        self.saveQueue = saveQueue ?? DispatchQueue(label: "com.kyuva.storage", qos: .userInitiated)
         self.validateAccess = validateAccess
 
 #if DEBUG
@@ -85,9 +86,9 @@ class LocalStore {
         var errorDescription: String? {
             switch self {
             case .cannotOpen:
-                return "The script library couldn't be opened. Existing files were not replaced."
+                return kyuvaText("The script library couldn't be opened. Existing files were not replaced.")
             case .changedDuringRecovery:
-                return "The original script file could not be safely preserved. Existing files were not replaced."
+                return kyuvaText("The original script file could not be safely preserved. Existing files were not replaced.")
             }
         }
     }

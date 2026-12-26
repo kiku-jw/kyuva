@@ -9,6 +9,13 @@ struct WatchRemoteView: View {
         session.isReachable && session.snapshot.isPromptActive
     }
 
+    private var paceLabel: String {
+        // The phone sends the original compact label regardless of the watch language.
+        let label = session.snapshot.paceLabel
+        guard label.hasSuffix("w"), let words = Int(label.dropLast()) else { return label }
+        return kyuvaText("%dw", words)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -24,8 +31,8 @@ struct WatchRemoteView: View {
 
                 ProgressView(value: session.snapshot.progress)
                     .tint(watchAccent)
-                    .accessibilityLabel("Prompt progress")
-                    .accessibilityValue("\(Int(session.snapshot.progress * 100)) percent")
+                    .accessibilityLabel(kyuvaText("Prompt progress"))
+                    .accessibilityValue(kyuvaText("%d percent", Int(session.snapshot.progress * 100)))
 
                 Button {
                     session.send(.togglePlayback)
@@ -38,7 +45,7 @@ struct WatchRemoteView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(watchAccent)
                 .disabled(!controlsEnabled)
-                .accessibilityLabel(session.snapshot.isPaused ? "Play" : "Pause")
+                .accessibilityLabel(session.snapshot.isPaused ? kyuvaText("Play") : kyuvaText("Pause"))
 
                 HStack(spacing: 8) {
                     Button {
@@ -46,27 +53,29 @@ struct WatchRemoteView: View {
                     } label: {
                         Image(systemName: "minus")
                     }
-                    .accessibilityLabel("Slower")
+                    .accessibilityLabel(kyuvaText("Slower"))
 
-                    Text(session.snapshot.paceLabel)
+                    Text(paceLabel)
                         .font(.caption.monospacedDigit().bold())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .frame(minWidth: 36)
-                        .accessibilityLabel("Current pace")
-                        .accessibilityValue(session.snapshot.paceLabel)
+                        .accessibilityLabel(kyuvaText("Current pace"))
+                        .accessibilityValue(paceLabel)
 
                     Button {
                         session.send(.faster)
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Faster")
+                    .accessibilityLabel(kyuvaText("Faster"))
                 }
                 .disabled(!controlsEnabled)
 
                 Button {
                     session.send(.reset)
                 } label: {
-                    Label("Start over", systemImage: "backward.end.fill")
+                    Label(kyuvaText("Start over"), systemImage: "backward.end.fill")
                 }
                 .buttonStyle(.bordered)
                 .disabled(!controlsEnabled)

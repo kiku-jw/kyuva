@@ -1,11 +1,17 @@
 import SwiftUI
 import UIKit
 
-private struct PromptContentHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
+// Report both measurements from one layout pass during rotation and window resizing.
+private struct PromptMetrics: Equatable {
+    let visibleHeight: CGFloat
+    let contentHeight: CGFloat
+}
 
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+private struct PromptMetricsKey: PreferenceKey {
+    static let defaultValue = PromptMetrics(visibleHeight: 0, contentHeight: 0)
+
+    static func reduce(value: inout PromptMetrics, nextValue: () -> PromptMetrics) {
+        value = nextValue()
     }
 }
 
@@ -21,10 +27,11 @@ struct MobilePromptView: View {
     let runtime: MobileRuntime
     @ObservedObject private var proStore: ProEntitlementStore
     @State private var isShowingSettings = false
-    @State private var contentHeight: CGFloat = 0
-    @State private var viewportHeight: CGFloat = 0
-    @State private var voiceMatcher: VoicePositionMatcher?
-    @State private var hasRecordedCurrentCompletion = false
+    @State private var metrics = PromptMetricsKey.defaultValue
+    @State private var hasStartedSession = false
+    @StateObject private var window = PromptWindow()
+    @ObservedObject private var voiceInput = VoiceInputOwner.shared
+    @State private var pendingVoiceStart: Task<Void, Never>?
 
     @AppStorage private var fontSize: Double
     @AppStorage private var textAlignment: Int
@@ -32,7 +39,7 @@ struct MobilePromptView: View {
     @AppStorage private var mirrorText: Bool
     @AppStorage private var stageDirectionStyle: Int
 
-    init(script: Script, runtime: MobileRuntime = .current) {
+    init(script: Script, runtime: MobileRuntime) {
         self.script = script
         self.runtime = runtime
         _proStore = ObservedObject(wrappedValue: runtime.proStore)
@@ -105,6 +112,8 @@ struct MobilePromptView: View {
 
                 if isChromeVisible {
                     chrome
+                        .frame(maxWidth: 720)
+                        .frame(maxWidth: .infinity)
                         .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 } else {
                     compactStatus
@@ -112,42 +121,36 @@ struct MobilePromptView: View {
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isChromeVisible)
-            .onAppear {
-                viewportHeight = geometry.size.height
-                updateContentMetrics()
-            }
-            .onChange(of: geometry.size.height) { _, newHeight in
-                viewportHeight = newHeight
-                updateContentMetrics()
-            }
         }
         .foregroundStyle(.white)
+        .simultaneousGesture(TapGesture().onEnded { _ in
+            if !runtime.isQA, scenePhase == .active {
+                PhoneWatchSession.shared.windows.setActive(window, true)
+            }
+        })
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .sheet(isPresented: $isShowingSettings) {
             NavigationStack {
-                MobilePromptSettingsView(runtime: runtime)
+                MobilePromptSettingsView(runtime: runtime, controller: scrollController)
             }
             .presentationDetents(
-                dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large]
+                dynamicTypeSize.isAccessibilitySize || UIDevice.current.userInterfaceIdiom == .pad
+                    ? [.large] : [.medium, .large]
             )
         }
-        .onPreferenceChange(PromptContentHeightKey.self) { newHeight in
-            contentHeight = newHeight
+        .onPreferenceChange(PromptMetricsKey.self) { measurement in
+            guard measurement.visibleHeight > 0, measurement.contentHeight > 0 else { return }
+            metrics = measurement
             updateContentMetrics()
         }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
-            scrollController.applyPersistedScrollSpeed()
-            updateContentMetrics()
-        }
+        .onChange(of: stageDirectionStyle) { updateContentMetrics() }
         .onChange(of: scenePhase) { _, phase in
+            if !runtime.isQA { PhoneWatchSession.shared.windows.setActive(window, phase == .active) }
             if phase != .active && !scrollController.isPaused {
                 scrollController.manualPause()
             }
-            if phase == .background && speechRecognizer.state.isEngaged {
-                speechRecognizer.stop()
-                voiceMatcher = nil
-            }
+            if phase == .background { stopVoiceFollow() }
         }
         .onChange(of: scrollController.isPaused) { _, isPaused in
             if speechRecognizer.state.isEngaged && !isPaused {
@@ -163,24 +166,19 @@ struct MobilePromptView: View {
             recordCompletedPromptIfNeeded(progressPercent: progressPercent)
         }
         .onAppear {
-            if !runtime.isQA { UIApplication.shared.isIdleTimerDisabled = true }
-            hasRecordedCurrentCompletion = false
-            scrollController.reset()
-            scrollController.applyPersistedScrollSpeed()
+            window.configure(controller: scrollController, speech: speechRecognizer, title: script.name)
+            if !hasStartedSession {
+                hasStartedSession = true
+                scrollController.reset()
+            }
             if !runtime.isQA {
-                PhoneWatchSession.shared.bind(
-                    scrollController: scrollController,
-                    scriptTitle: script.name,
-                    commandHandler: handleWatchCommand
-                )
+                PhoneWatchSession.shared.windows.appear(window, active: scenePhase == .active)
             }
         }
         .onDisappear {
-            if !runtime.isQA { UIApplication.shared.isIdleTimerDisabled = false }
-            speechRecognizer.stop()
-            voiceMatcher = nil
+            if !runtime.isQA { PhoneWatchSession.shared.windows.disappear(window) }
+            stopVoiceFollow()
             scrollController.pause()
-            if !runtime.isQA { PhoneWatchSession.shared.unbind(scrollController: scrollController) }
         }
         .onChange(of: speechRecognizer.latestTranscript) { _, transcript in
             consumeVoiceTranscript(transcript)
@@ -212,14 +210,15 @@ struct MobilePromptView: View {
             Color.clear
                 .frame(height: max(0, size.height / 2 - fontSize))
         }
+        .frame(maxWidth: min(1080, max(720, fontSize * 24)))
         .padding(.horizontal, max(24, size.width * 0.08))
         .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
         .background {
             GeometryReader { contentGeometry in
                 Color.clear.preference(
-                    key: PromptContentHeightKey.self,
-                    value: contentGeometry.size.height
+                    key: PromptMetricsKey.self,
+                    value: PromptMetrics(visibleHeight: size.height, contentHeight: contentGeometry.size.height)
                 )
             }
         }
@@ -272,7 +271,7 @@ struct MobilePromptView: View {
                     controlGlyph("xmark")
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close prompt")
+                .accessibilityLabel(kyuvaText("Close prompt"))
 
                 if dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 0)
@@ -292,11 +291,12 @@ struct MobilePromptView: View {
                     .foregroundStyle(speechRecognizer.state.isListening ? promptAccent : .white)
                 }
                 .buttonStyle(.plain)
-                .disabled(!runtime.allowsVoiceFollow || speechRecognizer.state == .requestingPermission)
+                .disabled(!runtime.allowsVoiceFollow || speechRecognizer.state == .requestingPermission
+                          || !voiceInput.isAvailable(to: speechRecognizer.inputID))
                 .accessibilityLabel(
                     speechRecognizer.state.isListening
-                        ? "Stop Voice Follow"
-                        : "Start Voice Follow"
+                        ? kyuvaText("Stop Voice Follow")
+                        : kyuvaText("Start Voice Follow")
                 )
                 .accessibilityValue(voiceStatusLabel)
 
@@ -306,7 +306,7 @@ struct MobilePromptView: View {
                     controlGlyph("textformat.size")
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Prompt settings")
+                .accessibilityLabel(kyuvaText("Prompt settings"))
             }
 
             if dynamicTypeSize.isAccessibilitySize {
@@ -336,8 +336,8 @@ struct MobilePromptView: View {
         VStack(spacing: 6) {
             ProgressView(value: scrollController.progress)
                 .tint(promptAccent)
-                .accessibilityLabel("Prompt progress")
-                .accessibilityValue("\(Int(scrollController.progress * 100)) percent")
+                .accessibilityLabel(kyuvaText("Prompt progress"))
+                .accessibilityValue(kyuvaText("%d percent", Int(scrollController.progress * 100)))
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
@@ -369,7 +369,7 @@ struct MobilePromptView: View {
             controlGlyph("backward.end.fill")
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Start over")
+        .accessibilityLabel(kyuvaText("Start over"))
     }
 
     private var playbackButton: some View {
@@ -386,26 +386,26 @@ struct MobilePromptView: View {
         .buttonBorderShape(.capsule)
         .tint(promptAccent)
         .disabled(speechRecognizer.state.isEngaged)
-        .accessibilityLabel(scrollController.isPaused ? "Play" : "Pause")
+        .accessibilityLabel(scrollController.isPaused ? kyuvaText("Play") : kyuvaText("Pause"))
     }
 
     private var paceControls: some View {
         HStack(spacing: 0) {
-            paceButton("minus", label: "Slower", steps: -1)
+            paceButton("minus", label: kyuvaText("Slower"), steps: -1)
 
-            Text(scrollController.paceControlLabel)
+            Text(scrollController.localizedPaceLabel)
                 .font(.callout.monospacedDigit().weight(.semibold))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel("Current pace")
-                .accessibilityValue(scrollController.paceControlLabel)
+                .accessibilityLabel(kyuvaText("Current pace"))
+                .accessibilityValue(scrollController.localizedPaceLabel)
 
-            paceButton("plus", label: "Faster", steps: 1)
+            paceButton("plus", label: kyuvaText("Faster"), steps: 1)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    private func paceButton(_ symbol: String, label: LocalizedStringKey, steps: Double) -> some View {
+    private func paceButton(_ symbol: String, label: String, steps: Double) -> some View {
         Button {
             scrollController.adjustPace(steps: steps)
         } label: {
@@ -437,7 +437,7 @@ struct MobilePromptView: View {
         .padding(.top, 12)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Prompt progress")
+        .accessibilityLabel(kyuvaText("Prompt progress"))
         .accessibilityValue(compactProgressLabel)
     }
 
@@ -452,31 +452,31 @@ struct MobilePromptView: View {
     private var progressLabel: String {
         switch speechRecognizer.state {
         case .requestingPermission:
-            return "Preparing Voice Follow…"
+            return kyuvaText("Preparing Voice Follow…")
         case .listening:
-            return "Voice Follow · \(Int(scrollController.progress * 100))%"
+            return kyuvaText("Voice Follow · %d%%", Int(scrollController.progress * 100))
         case .permissionDenied:
-            return "Voice Follow needs microphone and Speech access"
+            return kyuvaText("Voice Follow needs microphone and Speech access")
         case .unsupported(let localeIdentifier):
-            return "On-device speech unavailable for \(localeIdentifier)"
+            return kyuvaText("On-device speech unavailable for %@", localeIdentifier)
         case .failed:
-            return "Voice Follow stopped · tap to retry"
+            return kyuvaText("Voice Follow stopped · tap to retry")
         case .idle:
             break
         }
 
         guard let remaining = scrollController.remainingTime else {
-            return "Paused at the start"
+            return kyuvaText("Paused at the start")
         }
         let seconds = max(0, Int(remaining.rounded()))
-        return "\(Int(scrollController.progress * 100))% · \(seconds / 60):\(String(format: "%02d", seconds % 60)) left"
+        return kyuvaText("%d%% · %@ left", Int(scrollController.progress * 100), String(format: "%d:%02d", seconds / 60, seconds % 60))
     }
 
     private func updateContentMetrics() {
-        guard viewportHeight > 0, contentHeight > 0 else { return }
+        guard metrics.visibleHeight > 0 else { return }
         scrollController.updateContentMetrics(
-            contentHeight: contentHeight,
-            visibleHeight: viewportHeight,
+            contentHeight: metrics.contentHeight,
+            visibleHeight: metrics.visibleHeight,
             wordCount: pacedWordCount
         )
     }
@@ -484,25 +484,31 @@ struct MobilePromptView: View {
     private var voiceStatusLabel: String {
         switch speechRecognizer.state {
         case .idle:
-            return proStore.accessState.hasAccess ? "Off" : "Requires Kyuva Pro"
+            return proStore.accessState.hasAccess ? kyuvaText("Off") : kyuvaText("Requires Kyuva Pro")
         case .requestingPermission:
-            return "Requesting permission"
+            return kyuvaText("Requesting permission")
         case .listening(let localeIdentifier):
-            return "Listening on device in \(localeIdentifier)"
+            return kyuvaText("Listening on device in %@", localeIdentifier)
         case .permissionDenied:
-            return "Permission denied"
+            return kyuvaText("Permission denied")
         case .unsupported(let localeIdentifier):
-            return "On-device recognition unavailable for \(localeIdentifier)"
+            return kyuvaText("On-device recognition unavailable for %@", localeIdentifier)
         case .failed:
-            return "Stopped after a recognition error"
+            return kyuvaText("Stopped after a recognition error")
         }
     }
 
+    private func stopVoiceFollow() {
+        pendingVoiceStart?.cancel()
+        pendingVoiceStart = nil
+        speechRecognizer.stop()
+        window.voiceMatcher = nil
+    }
+
     private func toggleVoiceFollow() {
-        guard runtime.allowsVoiceFollow else { return }
+        guard runtime.allowsVoiceFollow, voiceInput.isAvailable(to: speechRecognizer.inputID) else { return }
         if speechRecognizer.state.isEngaged {
-            speechRecognizer.stop()
-            voiceMatcher = nil
+            stopVoiceFollow()
             return
         }
 
@@ -512,28 +518,29 @@ struct MobilePromptView: View {
         }
 
         scrollController.manualPause()
-        voiceMatcher = VoicePositionMatcher(
+        window.voiceMatcher = VoicePositionMatcher(
             tokens: script.tokens,
             startTokenIndex: voiceStartTokenIndex
         )
 
-        Task {
-            await speechRecognizer.start(scriptText: script.content)
+        pendingVoiceStart?.cancel()
+        pendingVoiceStart = Task { @MainActor [weak recognizer = speechRecognizer, text = script.content] in
+            guard !Task.isCancelled else { return }
+            await recognizer?.start(scriptText: text)
         }
     }
 
     private func handlePromptTap() {
         if speechRecognizer.state.isEngaged {
-            speechRecognizer.stop()
-            voiceMatcher = nil
+            stopVoiceFollow()
         } else {
             scrollController.togglePause()
         }
     }
 
     private func consumeVoiceTranscript(_ transcript: String) {
-        guard var matcher = voiceMatcher else { return }
-        defer { voiceMatcher = matcher }
+        guard var matcher = window.voiceMatcher else { return }
+        defer { window.voiceMatcher = matcher }
 
         guard let match = matcher.consume(transcript) else { return }
         scrollController.pause()
@@ -551,36 +558,13 @@ struct MobilePromptView: View {
         )
     }
 
-    private func handleWatchCommand(_ command: RemoteCommand) -> Bool {
-        guard speechRecognizer.state.isEngaged else { return false }
-
-        switch command {
-        case .requestSnapshot:
-            return false
-        case .togglePlayback:
-            speechRecognizer.stop()
-            voiceMatcher = nil
-        case .reset:
-            resetPromptPosition()
-        case .faster, .slower:
-            break
-        }
-
-        return true
-    }
-
     private func resetPromptPosition() {
-        scrollController.reset()
-        hasRecordedCurrentCompletion = false
-        if var matcher = voiceMatcher {
-            matcher.reset()
-            voiceMatcher = matcher
-        }
+        window.reset()
     }
 
     private func recordCompletedPromptIfNeeded(progressPercent: Int) {
-        guard !runtime.isQA, progressPercent >= 98, !hasRecordedCurrentCompletion else { return }
-        hasRecordedCurrentCompletion = true
+        guard !runtime.isQA, progressPercent >= 98, !window.hasRecordedCurrentCompletion else { return }
+        window.hasRecordedCurrentCompletion = true
         ReviewPromptPolicy().recordSuccessfulPrompt()
     }
 }

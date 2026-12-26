@@ -80,7 +80,7 @@ final class MobileRuntime {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask,
             appropriateFor: nil, create: false
-        ).resolvingSymlinksInPath()
+        )
         let directory = support.appendingPathComponent("KyuvaMobileQA", isDirectory: true)
             .appendingPathComponent(identity, isDirectory: true)
             .appendingPathComponent("scripts", isDirectory: true)
@@ -102,8 +102,18 @@ final class MobileRuntime {
     /// Rechecked by LocalStore on its write queue as well as before every read.
     nonisolated private static func validateStorage(_ directory: URL) throws {
         let manager = FileManager.default
-        var current = URL(fileURLWithPath: "/", isDirectory: true)
-        for component in directory.pathComponents.dropFirst() {
+        // iPadOS may use a system symlink above the sandbox (for example /var).
+        // Start at the app's data container and inspect each child without following links.
+        let container = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        let root = container.pathComponents
+        let components = directory.pathComponents
+        guard directory.isFileURL, components.starts(with: root), components.count > root.count,
+              try manager.attributesOfItem(atPath: container.path)[.type] as? FileAttributeType == .typeDirectory else {
+            throw ConfigurationError.unsafeStorage
+        }
+        var current = container
+        for component in components.dropFirst(root.count) {
+            guard component != "..", component != "." else { throw ConfigurationError.unsafeStorage }
             current.appendPathComponent(component, isDirectory: true)
             do {
                 let attributes = try manager.attributesOfItem(atPath: current.path)

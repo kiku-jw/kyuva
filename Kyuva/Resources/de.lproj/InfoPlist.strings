@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuva verwendet das Mikrofon nur, während die Sprachsteuerung den Text an deine Stimme anpasst.";
+"NSSpeechRecognitionUsageDescription" = "Für die Sprachsteuerung verwendet Kyuva die lokale Spracherkennung von Apple. Kyuva speichert keine Audioaufnahmen.";

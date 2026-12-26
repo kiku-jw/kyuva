@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuva utilise le micro uniquement pour faire défiler le texte au rythme de votre voix avec le suivi vocal.";
+"NSSpeechRecognitionUsageDescription" = "Pour le suivi vocal, Kyuva utilise la reconnaissance vocale d’Apple sur l’appareil. Kyuva ne conserve pas votre audio.";

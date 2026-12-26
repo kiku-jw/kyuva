@@ -3,6 +3,7 @@ import SwiftUI
 struct MobilePromptSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     let runtime: MobileRuntime
+    private let controller: ScrollController?
     @ObservedObject private var proStore: ProEntitlementStore
     @AppStorage private var fontSize: Double
     @AppStorage private var textAlignment: Int
@@ -15,7 +16,8 @@ struct MobilePromptSettingsView: View {
     @AppStorage private var targetDuration: Double
     @State private var proMessage: String?
 
-    init(runtime: MobileRuntime = .current) {
+    init(runtime: MobileRuntime, controller: ScrollController? = nil) {
+        self.controller = controller
         self.runtime = runtime
         _proStore = ObservedObject(wrappedValue: runtime.proStore)
         _fontSize = AppStorage(wrappedValue: 34.0, "fontSize", store: runtime.userDefaults)
@@ -31,64 +33,44 @@ struct MobilePromptSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Reading") {
-                LabeledContent("Text size", value: "\(Int(fontSize)) pt")
+            Section(kyuvaText("Reading")) {
+                LabeledContent(kyuvaText("Text size"), value: kyuvaText("%d pt", Int(fontSize)))
                 Slider(value: $fontSize, in: 22...72, step: 1)
-                    .accessibilityLabel("Text size")
-                    .accessibilityValue("\(Int(fontSize)) points")
+                    .accessibilityLabel(kyuvaText("Text size"))
+                    .accessibilityValue(kyuvaText("%d points", Int(fontSize)))
 
-                Picker("Typeface", selection: $fontFamily) {
-                    Text("System").tag(0)
-                    Text("Monospaced").tag(1)
-                    Text("Serif").tag(2)
-                    Text("Rounded").tag(3)
+                Picker(kyuvaText("Typeface"), selection: $fontFamily) {
+                    Text(kyuvaText("System")).tag(0)
+                    Text(kyuvaText("Monospaced")).tag(1)
+                    Text(kyuvaText("Serif")).tag(2)
+                    Text(kyuvaText("Rounded")).tag(3)
                 }
                 .pickerStyle(.navigationLink)
 
-                Picker("Alignment", selection: $textAlignment) {
-                    Text("Leading").tag(0)
-                    Text("Center").tag(1)
-                    Text("Trailing").tag(2)
+                Picker(kyuvaText("Alignment"), selection: $textAlignment) {
+                    Text(kyuvaText("Leading")).tag(0)
+                    Text(kyuvaText("Center")).tag(1)
+                    Text(kyuvaText("Trailing")).tag(2)
                 }
                 .pickerStyle(.navigationLink)
 
-                Toggle("Mirror for teleprompter glass", isOn: $mirrorText)
+                Toggle(kyuvaText("Mirror for teleprompter glass"), isOn: $mirrorText)
 
-                Picker("Stage directions", selection: $stageDirectionStyle) {
-                    Text("Normal").tag(0)
-                    Text("Dimmed").tag(1)
-                    Text("Hidden").tag(2)
+                Picker(kyuvaText("Stage directions"), selection: $stageDirectionStyle) {
+                    Text(kyuvaText("Normal")).tag(0)
+                    Text(kyuvaText("Dimmed")).tag(1)
+                    Text(kyuvaText("Hidden")).tag(2)
                 }
             }
 
-            Section("Pace") {
-                Picker("Pace mode", selection: $paceMode) {
-                    Text("Fixed").tag(ScrollPaceMode.fixedSpeed.rawValue)
-                    Text("Words/min").tag(ScrollPaceMode.wordsPerMinute.rawValue)
-                    Text("Finish time").tag(ScrollPaceMode.targetDuration.rawValue)
-                }
-                .pickerStyle(.navigationLink)
-
-                switch ScrollPaceMode(rawValue: paceMode) ?? .fixedSpeed {
-                case .fixedSpeed:
-                    LabeledContent("Speed", value: "\(Int(fixedSpeed))")
-                    Slider(value: $fixedSpeed, in: 10...200, step: 5)
-                        .accessibilityLabel("Scroll speed")
-                        .accessibilityValue("\(Int(fixedSpeed)) pixels per second")
-                case .wordsPerMinute:
-                    LabeledContent("Words per minute", value: "\(Int(wordsPerMinute))")
-                    Slider(value: $wordsPerMinute, in: 60...240, step: 5)
-                        .accessibilityLabel("Reading pace")
-                        .accessibilityValue("\(Int(wordsPerMinute)) words per minute")
-                case .targetDuration:
-                    LabeledContent("Finish in", value: durationLabel)
-                    Slider(value: $targetDuration, in: 30...3_600, step: 30)
-                        .accessibilityLabel("Finish time")
-                        .accessibilityValue(durationLabel)
-                }
+            if let controller {
+                SessionPaceSection(controller: controller)
+            } else {
+                PaceSection(paceMode: $paceMode, fixedSpeed: $fixedSpeed,
+                            wordsPerMinute: $wordsPerMinute, targetDuration: $targetDuration)
             }
 
-            Section(runtime.commerceEnabled ? "Kyuva Pro" : "Voice Follow") {
+            Section(runtime.commerceEnabled ? "Kyuva Pro" : kyuvaText("Voice Follow")) {
                 Label(
                     proAccessLabel,
                     systemImage: runtime.commerceEnabled ? "sparkles" : "waveform"
@@ -100,7 +82,7 @@ struct MobilePromptSettingsView: View {
 
                 if runtime.commerceEnabled {
                     if proStore.accessState == .locked {
-                        Button("Start 7-Day Trial") {
+                        Button(kyuvaText("Start 7-Day Trial")) {
                             proStore.startTrial()
                         }
                     }
@@ -118,11 +100,11 @@ struct MobilePromptSettingsView: View {
                         )
                     }
 
-                    Button("Restore Purchase") {
+                    Button(kyuvaText("Restore Purchase")) {
                         Task {
                             proMessage = await proStore.restorePurchases()
-                                ? "Your lifetime purchase was restored."
-                                : "No verified lifetime purchase was found."
+                                ? kyuvaText("Your lifetime purchase was restored.")
+                                : kyuvaText("No verified lifetime purchase was found.")
                         }
                     }
                     .disabled(proStore.isLoading || proStore.isProcessingTransaction)
@@ -136,29 +118,29 @@ struct MobilePromptSettingsView: View {
             }
 
             Section {
-                Text("Scripts and settings stay on this device. Kyuva has no account, analytics, ads, or required cloud service.")
+                Text(kyuvaText("Scripts and settings stay on this device. Kyuva has no account, analytics, ads, or required cloud service."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 
             Section("Kyuva") {
                 Link(
-                    "Website",
+                    kyuvaText("Website"),
                     destination: URL(string: "https://kiku-jw.github.io/kyuva-landing/")!
                 )
-                Link("Rate Kyuva", destination: ReviewPromptPolicy.appStoreReviewURL)
+                Link(kyuvaText("Rate Kyuva"), destination: ReviewPromptPolicy.appStoreReviewURL)
                 Link(
-                    "Send Feedback",
+                    kyuvaText("Send Feedback"),
                     destination: URL(string: "mailto:support@kikuai.dev")!
                 )
             }
             .disabled(runtime.isQA)
         }
-        .navigationTitle("Prompt Settings")
+        .navigationTitle(kyuvaText("Prompt Settings"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+                Button(kyuvaText("Done")) { dismiss() }
             }
         }
         .task {
@@ -166,19 +148,14 @@ struct MobilePromptSettingsView: View {
         }
     }
 
-    private var durationLabel: String {
-        let seconds = Int(targetDuration.rounded())
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-
     private var proAccessLabel: String {
         switch proStore.accessState {
         case .openPreview:
-            return "Voice Follow"
+            return kyuvaText("Voice Follow")
         case .purchased:
-            return "Lifetime Pro Unlocked"
+            return kyuvaText("Lifetime Pro Unlocked")
         case .trial(let daysRemaining):
-            return "Pro Trial · \(daysRemaining) Days Left"
+            return kyuvaText("Pro Trial · Days left: %d", daysRemaining)
         case .locked:
             return "Kyuva Pro"
         }
@@ -186,30 +163,99 @@ struct MobilePromptSettingsView: View {
 
     private var proPurchaseLabel: String {
         if let displayPrice = proStore.displayPrice {
-            return "Unlock Forever · \(displayPrice)"
+            return kyuvaText("Unlock Forever · %@", displayPrice)
         }
-        return "Unlock Forever"
+        return kyuvaText("Unlock Forever")
     }
 
     private var proDescription: String {
         if runtime.commerceEnabled {
-            return "Voice Follow is the first Pro feature. Buy once to unlock it on Mac and iPhone, or try it free for seven days."
+            return kyuvaText("Voice Follow is the first Pro feature. Unlock it with a one-time purchase or try it free for seven days.")
         }
-        return "Kyuva follows your spoken position using on-device speech recognition. Your script and speech stay on this device."
+        return kyuvaText("Kyuva follows your spoken position using on-device speech recognition. Your script and speech stay on this device.")
     }
 
     private func message(for outcome: ProPurchaseOutcome) -> String {
         switch outcome {
         case .purchased:
-            return "Lifetime Pro is unlocked."
+            return kyuvaText("Lifetime Pro is unlocked.")
         case .pending:
-            return "The purchase is pending Apple approval."
+            return kyuvaText("The purchase is pending Apple approval.")
         case .cancelled:
-            return "Purchase cancelled."
+            return kyuvaText("Purchase cancelled.")
         case .unavailable:
-            return "The lifetime product is not available."
+            return kyuvaText("The lifetime product is not available.")
         case .failed:
-            return "Apple could not complete the purchase."
+            return kyuvaText("Apple could not complete the purchase.")
         }
+    }
+}
+
+private struct SessionPaceSection: View {
+    @ObservedObject var controller: ScrollController
+
+    var body: some View {
+        PaceSection(
+            paceMode: Binding(
+                get: { controller.paceMode.rawValue },
+                set: { rawValue in
+                    if let mode = ScrollPaceMode(rawValue: rawValue) {
+                        controller.setPaceMode(mode)
+                    }
+                }
+            ),
+            fixedSpeed: Binding(
+                get: { controller.fixedScrollSpeed },
+                set: { controller.setPaceValue($0, for: .fixedSpeed) }
+            ),
+            wordsPerMinute: Binding(
+                get: { controller.wordsPerMinute },
+                set: { controller.setPaceValue($0, for: .wordsPerMinute) }
+            ),
+            targetDuration: Binding(
+                get: { controller.targetDurationSeconds },
+                set: { controller.setPaceValue($0, for: .targetDuration) }
+            )
+        )
+    }
+}
+
+private struct PaceSection: View {
+    @Binding var paceMode: Int
+    @Binding var fixedSpeed: Double
+    @Binding var wordsPerMinute: Double
+    @Binding var targetDuration: Double
+
+    var body: some View {
+        Section(kyuvaText("Pace")) {
+            Picker(kyuvaText("Pace mode"), selection: $paceMode) {
+                Text(kyuvaText("Fixed")).tag(ScrollPaceMode.fixedSpeed.rawValue)
+                Text(kyuvaText("Words/min")).tag(ScrollPaceMode.wordsPerMinute.rawValue)
+                Text(kyuvaText("Finish time")).tag(ScrollPaceMode.targetDuration.rawValue)
+            }
+            .pickerStyle(.navigationLink)
+            switch ScrollPaceMode(rawValue: paceMode) ?? .fixedSpeed {
+            case .fixedSpeed:
+                LabeledContent(kyuvaText("Speed"), value: "\(Int(fixedSpeed))")
+                Slider(value: $fixedSpeed, in: 10...200, step: 5)
+                    .accessibilityLabel(kyuvaText("Scroll speed"))
+                    .accessibilityValue(kyuvaText("%d pixels per second", Int(fixedSpeed)))
+            case .wordsPerMinute:
+                LabeledContent(kyuvaText("Words per minute"), value: "\(Int(wordsPerMinute))")
+                Slider(value: $wordsPerMinute, in: 60...240, step: 5)
+                    .accessibilityLabel(kyuvaText("Reading pace"))
+                    .accessibilityValue(kyuvaText("%d words per minute", Int(wordsPerMinute)))
+            case .targetDuration:
+                LabeledContent(kyuvaText("Finish in"), value: durationLabel)
+                Slider(value: $targetDuration, in: 30...3_600, step: 30)
+                    .accessibilityLabel(kyuvaText("Finish time"))
+                    .accessibilityValue(durationLabel)
+            }
+        }
+    }
+
+    private var durationLabel: String {
+        let seconds = Int(targetDuration.rounded())
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }

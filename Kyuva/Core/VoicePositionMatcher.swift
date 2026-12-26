@@ -38,7 +38,7 @@ struct VoicePositionMatcher {
     mutating func consume(_ transcript: String) -> VoicePositionMatch? {
         guard !tokens.isEmpty else { return nil }
 
-        let words = Self.normalizedWords(in: transcript)
+        let words = ScriptWords.normalized(transcript)
         let isDuplicatePartial = !words.isEmpty && words == lastTranscriptWords
         let isGrowingPartial = isGrowingPartialTranscript(words)
         lastTranscriptWords = words
@@ -151,13 +151,5 @@ struct VoicePositionMatcher {
     private static func clampedStartIndex(_ index: Int, tokenCount: Int) -> Int {
         guard tokenCount > 0 else { return -1 }
         return min(tokenCount - 1, max(-1, index))
-    }
-
-    /// Keep this identical to Script.reindex() so transcript words and Token.word use one shape.
-    private static func normalizedWords(in text: String) -> [String] {
-        text
-            .lowercased()
-            .components(separatedBy: .alphanumerics.inverted)
-            .filter { !$0.isEmpty }
     }
 }

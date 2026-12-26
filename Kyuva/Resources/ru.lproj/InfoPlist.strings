@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Kyuva использует микрофон только во время прокрутки текста по вашему голосу.";
+"NSSpeechRecognitionUsageDescription" = "Для прокрутки по голосу Kyuva использует распознавание речи Apple на устройстве. Kyuva не сохраняет аудиозаписи.";

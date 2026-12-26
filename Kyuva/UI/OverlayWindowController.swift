@@ -592,8 +592,8 @@ struct OverlayContentView: View {
                             .tint(promptAccent)
                             .padding(.horizontal, 6)
                             .padding(.bottom, 2)
-                            .accessibilityLabel("Script progress")
-                            .accessibilityValue("\(Int(scrollController.progress * 100)) percent")
+                            .accessibilityLabel(kyuvaText("Script progress"))
+                            .accessibilityValue(kyuvaText("%d percent", Int(scrollController.progress * 100)))
                     }
                     .allowsHitTesting(false)
 
@@ -614,7 +614,7 @@ struct OverlayContentView: View {
                     .allowsHitTesting(false)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(
-                        speechRecognizer.state == .idle ? "Remaining time" : "Voice Follow"
+                        speechRecognizer.state == .idle ? kyuvaText("Remaining time") : kyuvaText("Voice Follow")
                     )
                     .accessibilityValue(overlayStatusText)
                     
@@ -716,9 +716,9 @@ struct OverlayContentView: View {
         }
         .buttonStyle(.plain)
         .disabled(speechRecognizer.state.isEngaged)
-        .help(scrollController.isPaused ? "Start scrolling" : "Pause scrolling")
-        .accessibilityLabel(scrollController.isPaused ? "Start scrolling" : "Pause scrolling")
-        .accessibilityValue(scrollController.isPaused ? "Paused" : "Playing")
+        .help(scrollController.isPaused ? kyuvaText("Start scrolling") : kyuvaText("Pause scrolling"))
+        .accessibilityLabel(scrollController.isPaused ? kyuvaText("Start scrolling") : kyuvaText("Pause scrolling"))
+        .accessibilityValue(scrollController.isPaused ? kyuvaText("Paused") : kyuvaText("Playing"))
     }
 
     private var resetButton: some View {
@@ -729,8 +729,8 @@ struct OverlayContentView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Reset to the beginning")
-        .accessibilityLabel("Reset to the beginning")
+        .help(kyuvaText("Reset to the beginning"))
+        .accessibilityLabel(kyuvaText("Reset to the beginning"))
     }
 
     private var controlBar: some View {
@@ -780,13 +780,13 @@ struct OverlayContentView: View {
             .disabled(speechRecognizer.state == .requestingPermission)
             .help(
                 speechRecognizer.state.isListening
-                    ? "Stop Voice Follow"
-                    : "Start on-device Voice Follow"
+                    ? kyuvaText("Stop Voice Follow")
+                    : kyuvaText("Start on-device Voice Follow")
             )
             .accessibilityLabel(
                 speechRecognizer.state.isListening
-                    ? "Stop Voice Follow"
-                    : "Start Voice Follow"
+                    ? kyuvaText("Stop Voice Follow")
+                    : kyuvaText("Start Voice Follow")
             )
             .accessibilityValue(voiceStatusLabel)
 
@@ -803,15 +803,15 @@ struct OverlayContentView: View {
             }
             .buttonStyle(.plain)
             .disabled(speechRecognizer.state.isEngaged)
-            .help("Slower")
-            .accessibilityLabel("Slower")
+            .help(kyuvaText("Slower"))
+            .accessibilityLabel(kyuvaText("Slower"))
             
-            Text(scrollController.paceControlLabel)
+            Text(scrollController.localizedPaceLabel)
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .foregroundColor(.white.opacity(0.8))
                 .frame(minWidth: 34)
-                .accessibilityLabel("Pace")
-                .accessibilityValue(scrollController.paceControlLabel)
+                .accessibilityLabel(kyuvaText("Pace"))
+                .accessibilityValue(scrollController.localizedPaceLabel)
             
             Button(action: { scrollController.adjustPace(steps: 1) }) {
                 Image(systemName: "plus.circle.fill")
@@ -821,8 +821,8 @@ struct OverlayContentView: View {
             }
             .buttonStyle(.plain)
             .disabled(speechRecognizer.state.isEngaged)
-            .help("Faster")
-            .accessibilityLabel("Faster")
+            .help(kyuvaText("Faster"))
+            .accessibilityLabel(kyuvaText("Faster"))
             
             Spacer()
             
@@ -858,15 +858,15 @@ struct OverlayContentView: View {
         case .idle:
             return remainingTimeText
         case .requestingPermission:
-            return "Preparing voice"
+            return kyuvaText("Preparing voice")
         case .listening:
-            return "Voice \(Int(scrollController.progress * 100))%"
+            return kyuvaText("Voice %d%%", Int(scrollController.progress * 100))
         case .permissionDenied:
-            return "Voice permission denied"
+            return kyuvaText("Voice permission denied")
         case .unsupported(let localeIdentifier):
-            return "No on-device \(localeIdentifier)"
+            return kyuvaText("No on-device %@", localeIdentifier)
         case .failed:
-            return "Voice stopped"
+            return kyuvaText("Voice stopped")
         }
     }
 
@@ -877,17 +877,17 @@ struct OverlayContentView: View {
     private var voiceStatusLabel: String {
         switch speechRecognizer.state {
         case .idle:
-            return proStore.accessState.hasAccess ? "Off" : "Requires Kyuva Pro"
+            return proStore.accessState.hasAccess ? kyuvaText("Off") : kyuvaText("Requires Kyuva Pro")
         case .requestingPermission:
-            return "Requesting permission"
+            return kyuvaText("Requesting permission")
         case .listening(let localeIdentifier):
-            return "Listening on device in \(localeIdentifier)"
+            return kyuvaText("Listening on device in %@", localeIdentifier)
         case .permissionDenied:
-            return "Permission denied"
+            return kyuvaText("Permission denied")
         case .unsupported(let localeIdentifier):
-            return "On-device recognition unavailable for \(localeIdentifier)"
+            return kyuvaText("On-device recognition unavailable for %@", localeIdentifier)
         case .failed:
-            return "Stopped after a recognition error"
+            return kyuvaText("Stopped after a recognition error")
         }
     }
 
